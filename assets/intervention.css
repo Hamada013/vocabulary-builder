@@ -137,3 +137,6 @@ body[data-screen]:not([data-screen="home"]) :is([data-therapist], [data-open-pla
 .voc-plan-group[data-state="suggested"] { background: #fffbeb; border-color: #f6dfa0; }
 .voc-plan-group[data-state="suggested"] h4 { color: #a16207; }
 .voc-plan-group-empty { margin: 4px 0 2px; font-size: 13px; color: #6b7f8e; }
+
+/* Adding children is therapist-only (2026-11-29): the add row shows only while the 013 switch is open. */
+html:not(.suite-therapist-on) .account-add{display:none!important}

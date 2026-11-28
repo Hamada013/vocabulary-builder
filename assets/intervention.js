@@ -37,6 +37,8 @@
         window.dispatchEvent(new CustomEvent('voc-therapist-change', { detail: { active: on } }));
     }
     function syncHeader() {
+        // Adding children is therapist-only (2026-11-29): intervention.css hides .account-add without this class.
+        document.documentElement.classList.toggle('suite-therapist-on', isActive());
         const on = isActive();
         document.querySelectorAll('[data-therapist]').forEach(button => {
             button.setAttribute('aria-pressed', String(on)); button.classList.add('voc-therapist-switch');
