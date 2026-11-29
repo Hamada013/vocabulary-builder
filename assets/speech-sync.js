@@ -11,6 +11,7 @@
  * - Progress: each linked child's saved record is sent when it changes (at start, every minute, and when the app is
  *   hidden). It only reads the app's saved data; it never writes to it.
  * - Usage time: minutes in use per day for each child (speech-usage-v1), sent with the progress as _usage.
+ * - Who did each session: _by marks sessions done with the therapist mode open as the therapist's (see markSessions).
  * - The cloud button sits next to «خطة التدخل» and shows only while the therapist switch is open. */
 ((root) => {
     'use strict';
@@ -90,11 +91,40 @@
 
     // ---- Sending progress ----
     const hash = text => { let h = 5381; for (let i = 0; i < text.length; i++) h = (h * 33 ^ text.charCodeAt(i)) >>> 0; return h.toString(36) + ':' + text.length; };
+    // ---- Who did each session (2026-11-30) ----
+    // A session first seen while the therapist mode is open on this device (the 013 switch in any app, or the
+    // therapist bar of the start screen) is the therapist's; otherwise it is the parents'. Sessions already there
+    // when a child is first seen stay unmarked (the report falls back to the device's role). Sent as _by: { key: role }.
+    const BY_KEY = 'speech-sync-by-v1';
+    const sessionKey = item => item && typeof item === 'object' ? String(item.id ?? item.started ?? item.startedAt ?? item.date ?? item.at ?? '') : '';
+    function sessionsIn(value, depth = 0, out = []) {
+        if (!value || typeof value !== 'object' || depth > 3) return out;
+        for (const [key, inner] of Object.entries(value)) {
+            if (key === 'sessions' && Array.isArray(inner)) inner.forEach(item => { const k = sessionKey(item); if (k) out.push(k); });
+            else if (inner && typeof inner === 'object' && !Array.isArray(inner)) sessionsIn(inner, depth + 1, out);
+        }
+        return out;
+    }
+    function therapistOpen() {
+        if (read('speech-entry-v1', null)?.mode === 'therapist') return true;
+        try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (/-therapist(-v\d+)?$/.test(key) && key !== 'speech-dashboard-therapist' && !/^(0|false|null|off|)$/.test(localStorage.getItem(key) || '')) return true; } } catch {}
+        return false;
+    }
+    function markSessions(tag, child) {
+        const all = read(BY_KEY, {}), seen = all[tag], keys = sessionsIn(child);
+        if (!seen) { all[tag] = { known: keys, by: {} }; write(BY_KEY, all); return {}; }
+        const known = new Set(seen.known), role = therapistOpen() || !sync.user?.isAnonymous ? 'therapist' : 'parents';
+        let changed = false; for (const k of keys) if (!known.has(k)) { known.add(k); seen.by[k] = role; changed = true; }
+        if (changed) { seen.known = [...known].slice(-3000); write(BY_KEY, all); }
+        return seen.by;
+    }
+    if (root.document) setInterval(() => { try { for (const [localId] of Object.entries(link())) { const child = localChildren().find(entry => entry.id === localId); if (child) markSessions(`${HOME}:${localId}`, child); } } catch {} }, 20000);
     async function send() {
         const { store, db } = await load(), mine = link(), sent = read(SENT_KEY, {}), local = localChildren(), s = state() || {};
         for (const [localId, childId] of Object.entries(mine)) {
             const child = local.find(entry => entry.id === localId); if (!child) continue;
-            const usage = usageOf(localId), data = JSON.stringify(usage ? { ...child, _usage: usage } : child), tag = `${HOME}:${localId}`, h = hash(data);
+            const by = markSessions(`${HOME}:${localId}`, child), extra = { ...(usageOf(localId) ? { _usage: usageOf(localId) } : {}), ...(Object.keys(by).length ? { _by: by } : {}) };
+            const data = JSON.stringify(Object.keys(extra).length ? { ...child, ...extra } : child), tag = `${HOME}:${localId}`, h = hash(data);
             if (sent[tag] === h) continue;
             if (data.length > 900000) { sync.error = `سجل ${child.name} كبير جداً للإرسال.`; continue; }
             await store.setDoc(store.doc(db, 'children', childId, 'records', `${HOME}_${sync.user.uid}`),
