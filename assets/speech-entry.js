@@ -10,6 +10,7 @@
  * - Each child's account is valid until a date the therapist chooses on the reports page (3, 6, 9 or 12 months).
  *   After it, the app shows the start screen with «انتهت مدة حساب الطفل» until the therapist renews it; the new date
  *   reaches the device the next time it is online.
+ * - A personal link from the reports page («مشاركة مع الأهل») fills in the name and number and signs in by itself.
  * - This keeps parents to their own child and strangers away from children's data; it is not a security system
  *   (the code is public and there is no server of our own). */
 ((root) => {
@@ -90,6 +91,16 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
             box.onkeydown = key => { if (key.key === 'Enter') { key.preventDefault(); if (digits(box.value) !== CODE) { alert.textContent = 'رمز المعالج غير صحيح.'; box.select(); } } };
         };
         screen.querySelector('[data-name]').focus();
+        // The parent's personal link (saved by the «تطبيقاتي» page, or #c=&n= on this app's own address): fill in the
+        // name and number and sign in by itself, once per visit. If it fails, the message shows and they can type.
+        let link = null; try { link = JSON.parse(localStorage.getItem('speech-entry-link-v1')); } catch {}
+        const own = new URLSearchParams(location.hash.slice(1));
+        if (/^\d{6}$/.test(own.get('c') || '') && own.get('n')) { link = { code: own.get('c'), name: own.get('n').slice(0, 60) }; history.replaceState(null, '', location.pathname + location.search); }
+        if (link?.name && validCode(link.code) && !sessionStorage.getItem('speech-entry-auto')) {
+            sessionStorage.setItem('speech-entry-auto', '1');
+            screen.querySelector('[data-name]').value = link.name; number.value = link.code.slice(0, 3) + '-' + link.code.slice(3);
+            form.requestSubmit();
+        }
     }
     // While locked, any other window the app opens (e.g. «حسابات الأطفال» on first start) is closed again.
     function closeOthers() { document.querySelectorAll('dialog[open]').forEach(other => { if (other !== screen) other.close(); }); }
