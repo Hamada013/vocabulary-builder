@@ -118,10 +118,16 @@
         const anchor = cfg.card ? one(cfg.card) : document.querySelector('a[href^="mailto:slp.ahmadghanem"]')?.closest('footer,p,div,section');
         if (!anchor) return;
         const box = document.createElement('section'); box.className = 'suite-card'; box.dir = 'rtl'; box.setAttribute('aria-label', 'المعالج');
-        box.innerHTML = `<p class="suite-card-name" dir="ltr">SLP. AhmadGhanem</p>
-            <div class="suite-card-links"><a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener">${ICON.chat}<span>واتساب</span><bdi dir="ltr">+963 988 451 245</bdi></a>
-            <a href="${SITE}" target="_blank" rel="noopener">${ICON.globe}<span>الموقع</span><bdi dir="ltr">ahmadghanem-slp.pages.dev</bdi></a></div>`;
+        box.innerHTML = `<p class="suite-card-name" dir="ltr">SLP. AhmadGhanem<small>Speech-language therapist</small></p>
+            <a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener" aria-label="واتساب +963 988 451 245" title="واتساب">${ICON.chat}</a>
+            <a href="${SITE}" target="_blank" rel="noopener" aria-label="الموقع ahmadghanem-slp.pages.dev" title="الموقع">${ICON.globe}</a>`;
         if (cfg.cardInside !== undefined) anchor.append(box); else anchor.before(box);
+        // Only this card on the home screen: hide the old contact line with the email (just the link if it shares a block with the card).
+        document.querySelectorAll('a[href^="mailto:slp.ahmadghanem"]').forEach(a => {
+            if (a.closest('.suite-card')) return;
+            const wrap = a.closest('footer,p');
+            (wrap && !wrap.contains(box) ? wrap : a).style.display = 'none';
+        });
     }
 
     function init() {
