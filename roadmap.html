@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="assets/entry-guard.js" data-app="voc"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>خريطة الطريق - كلمة</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0284c7">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="كلمة">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="icons/icon-192.png">
+    <link rel="stylesheet" href="assets/vendor/cairo.css">
+    <link rel="stylesheet" href="assets/updates.css">
+    <script defer src="assets/updates.js"></script>
+    <script defer src="assets/pwa.js"></script>
+    <script defer src="assets/game-data.js"></script>
+    <script defer src="assets/progress.js"></script>
+    <script defer src="assets/word-levels.js"></script>
+    <script defer src="assets/intervention-goals.js"></script>
+    <link rel="stylesheet" href="assets/flow-ui.css">
+    <script defer src="assets/flow-ui.js"></script>
+    <script defer src="assets/accounts.js"></script>
+    <link rel="stylesheet" href="assets/road-map.css">
+    <script defer src="assets/road-map.js"></script>
+</head>
+<body class="road-body">
+    <header class="road-top">
+        <div class="road-who"><span id="road-avatar" class="road-avatar" aria-hidden="true"></span><div><small>طريق</small><strong id="road-child">…</strong></div></div>
+        <div class="road-tabs" role="group" aria-label="العرض">
+            <button type="button" data-view="map" aria-pressed="true">الخريطة</button>
+            <button type="button" data-view="today" aria-pressed="false">تدريب اليوم</button>
+        </div>
+    </header>
+    <main class="road-main">
+        <section id="view-map" aria-label="خريطة الطريق">
+            <div id="road-path" class="road-path"></div>
+            <p id="road-empty" class="today-empty" hidden>الطريق فاضي.</p>
+        </section>
+        <section id="view-today" aria-label="تدريب اليوم" hidden>
+            <article id="today-card" class="today-card"></article>
+            <h2 class="today-week-title">آخر ٧ أيام</h2>
+            <ol id="today-week" class="today-week"></ol>
+        </section>
+    </main>
+    <dialog id="road-sheet" class="road-sheet" dir="rtl"><div class="road-sheet-body"></div><button type="button" class="road-sheet-close" data-close>تم</button></dialog>
+<link rel="stylesheet" href="assets/suite-footer.css">
+<script defer src="assets/suite-footer.js" data-hide="[data-suite-menu]" data-tools="[data-child-report],[data-open-plan]" data-tabs='[{"label": "الخريطة", "icon": "map", "href": "roadmap.html"}, {"label": "اليوم", "icon": "star", "href": "roadmap.html#today"}, {"label": "الألعاب", "icon": "games", "href": "games.html"}]'></script>
+</body>
+</html>

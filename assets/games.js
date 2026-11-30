@@ -473,6 +473,7 @@
         if (ticket !== generation) return;
         if (mode === 'test' && session.currentChoices) session.currentChoices = M.shuffleAfterDemo(session.currentChoices, session.currentChoices.indexOf(session.order[session.position]));
         guide.done = true; guideBusy = false; $('#rapid-autoplay').disabled = false;
+        if (mode === 'memory') { all('#game-board > button').forEach(button => button.classList.remove('guide-glow')); await memoryTurn(ticket); if (ticket !== generation) return; }
         save(); void renderCurrent();
     }
     // Completion is separate from play(): play() resolves when audio STARTS.
@@ -603,12 +604,24 @@
         peeking = true; phase = 'guiding'; updateMemory();
         all('#game-board > button').forEach(button => { button.disabled = true; button.classList.add('memory-peek'); });
         feedback('شوف الصور وتذكّر مكانها');
-        await new Promise(resolve => later(resolve, Math.min(7000, Math.max(3000, session.order.length * 1200))));
+        await new Promise(resolve => later(resolve, Math.min(8000, Math.max(4000, session.order.length * 1200))));
         peeking = false;
         if (ticket !== generation) return;
+        await memoryTurn(ticket); if (ticket !== generation) return;
         all('#game-board > button').forEach(button => button.classList.remove('memory-peek'));
         session.peeked = true; save(); phase = 'active'; updateMemory();
         feedback(meta.description); enableControls();
+    }
+    // 2026-12-01: after the face-up preview the child sees every card hold still, then turn over one by one.
+    async function memoryTurn(ticket) {
+        feedback('تذكّر مكان الصور!');
+        await new Promise(resolve => later(resolve, 1200)); if (ticket !== generation) return;
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, buttons = all('#game-board > button');
+        if (!reduced) {
+            buttons.forEach((button, index) => { button.style.setProperty('--turn-delay', `${index * 110}ms`); button.classList.add('memory-turning'); });
+            await new Promise(resolve => later(resolve, 260 + buttons.length * 110)); if (ticket !== generation) return;
+        }
+        buttons.forEach(button => { button.classList.remove('memory-turning'); button.style.removeProperty('--turn-delay'); });
     }
     function updateMemory() {
         all('#game-board > button').forEach((button, index) => {
@@ -710,7 +723,7 @@
         const summary = M.summarize(session, partial); store(`${prefix}-last`, summary); store(`${prefix}-draft`, null);
         const domain = mode === 'rapid' ? 'expressive' : mode === 'test' ? 'receptive' : null;
         const difficulty = domain ? P.assessmentDifficulty(domain, session.settings, M.uniqueItems(session.pool.map(key => byKey.get(key))).length) : null;
-        P.logSession({ id: session.sessionId || `${mode}-${session.created}`, started: session.created, source: mode, domain, difficulty, kind: mode === 'test' || (mode === 'rapid' && !session.autoPlay) ? 'assessment' : 'practice', partial,
+        P.logSession({ id: session.sessionId || `${mode}-${session.created}`, started: session.created, source: mode, domain, difficulty, kind: !session.review && (mode === 'test' || (mode === 'rapid' && !session.autoPlay)) ? 'assessment' : 'practice', partial,
             records: observedRecords().map(record => ({ key: record.key,
                 correct: domain && !['viewed','skip'].includes(record.result) ? (mode === 'rapid' ? Number(record.result === 'mastered') : Number(record.result === 'correct' && record.attempts === 1)) : 0,
                 total: domain && record.result !== 'viewed' ? 1 : 0,
@@ -719,10 +732,15 @@
                 ...(record.ratingHistory ? { productionRating:record.productionRating, ratingHistory:record.ratingHistory } : {}) })) });
         if (mode === 'test' && !partial && !session.review) P.completeWordLevel(P.active()?.workspace?.wordLevel,
             session.records.map(record => ({ key: record.key, correct: record.result === 'correct' && record.attempts === 1 })), true);
+        // 2026-12-01: after any game (route or alone) the missed cards come back at once in a short repeat round of
+        // the same game. It is practice only: the first result above is the one that counts.
+        const repeatMissed = !partial && !session.review && session.missed.length > 0 && session.pool.length >= meta.minimum;
+        if (session.review && session.thenGo && !partial) { location.replace(session.thenGo); return; }
         if (activePlan && !partial) {
             if (!session.review && domain) P.record(domain, session.records.filter(record => record.result !== 'viewed').map(record => ({ key: record.key, correct: mode === 'rapid' ? record.result === 'mastered' : record.result === 'correct' && record.attempts === 1 })), difficulty);
             P.advancePlan(activePlan.id, activePlan.position, domain ? { domain, records: session.records.filter(record => !['viewed', 'skip'].includes(record.result)).map(record => ({ key: record.key, correct: mode === 'rapid' ? record.result === 'mastered' : record.result === 'correct' && record.attempts === 1 })) } : null);
             show('play'); $('#game-board').replaceChildren(); $('#active-match').replaceChildren();
+            if (repeatMissed) { const next = P.planURL(); activePlan = null; startRepeat(next); return; }
             location.replace(P.planURL()); return;
         }
         $('#results-title').textContent = partial ? 'نتيجة الجلسة الحالية' : session.review ? 'أحسنت! انتهت المراجعة' : 'أحسنت! انتهت الجلسة';
@@ -743,6 +761,7 @@
             })), difficulty);
         }
         if (activePlan && partial) stopPlan();
+        if (repeatMissed) { startRepeat(null); return; }
         show('results'); $('#results-title').focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
@@ -796,13 +815,17 @@
     $('#finish-game').addEventListener('click', () => finish(true)); $('#finish-paused').addEventListener('click', () => finish(true));
     $('#return-setup').addEventListener('click', () => { stopPlan(); refreshSelection(); phase = 'setup'; show('setup'); renderResume(); });
     $('#play-again').addEventListener('click', () => begin(session.pool.map(key => byKey.get(key))));
-    $('#review-missed').addEventListener('click', () => {
-        const keys = [...session.missed];
-        // One missed target still needs a distinct supporting picture for a
-        // matching/listening review. Do not make the review button disappear.
-        for (const key of session.pool) { if (keys.length >= meta.minimum) break; if (!keys.includes(key)) keys.push(key); }
-        begin(keys.map(key => byKey.get(key)), true);
-    });
+    // One missed target still needs a distinct supporting picture for a matching/listening review.
+    function reviewKeys(from) { const keys = [...from.missed]; for (const key of from.pool) { if (keys.length >= meta.minimum) break; if (!keys.includes(key)) keys.push(key); } return keys; }
+    $('#review-missed').addEventListener('click', () => begin(reviewKeys(session).map(key => byKey.get(key)), true));
+    // The automatic repeat round: a short friendly card, then the same game with only the missed cards.
+    function startRepeat(thenGo) {
+        const keys = reviewKeys(session), note = document.createElement('div');
+        note.className = 'repeat-note'; note.setAttribute('role', 'status');
+        note.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg><strong>نعيد الصور مرة كمان</strong><span>بس الصور اللي صعبت علينا</span>';
+        document.body.append(note);
+        later(() => { note.remove(); begin(keys.map(key => byKey.get(key)), true); if (session) { session.thenGo = thenGo; save(); } }, 1800);
+    }
     $('#next-round').addEventListener('click', () => { session.between = false; void renderCurrent(); });
     $('#reload-media').addEventListener('click', () => { void renderCurrent(); });
     $('#play-word').addEventListener('click', () => { if (phase === 'guiding') { void runGuide(generation); return; } if (lastKey) void playWord(lastKey, mode === 'test'); });

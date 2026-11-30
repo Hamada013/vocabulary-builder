@@ -66,7 +66,21 @@
                 }
             }
         }
-        return { title: children.length === 1 ? children[0].name : 'جميع الأطفال', period, periodLabel: periods[period], date: dateText(end), from: period === 'all' ? null : dateText(start),
+        // 2026-12-01: day by day: which games, who ran them, comprehension and naming on that day.
+        const dayMap = new Map();
+        for (const session of sessions) {
+            if (session.legacy) continue;
+            const when = new Date(session.date), key = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')}`;
+            const day = dayMap.get(key) || { date: key, games: new Set(), by: new Set(), receptive: { correct: 0, total: 0 }, expressive: { correct: 0, total: 0 }, words: new Set() };
+            day.games.add(session.source); if (session.by) day.by.add(session.by);
+            for (const record of session.records || []) {
+                day.words.add(record.key);
+                if (session.kind !== 'practice' && !session.partial && day[session.domain] && record.total > 0) { day[session.domain].correct += Math.max(0, Math.min(record.total, Number(record.correct) || 0)); day[session.domain].total += record.total; }
+            }
+            dayMap.set(key, day);
+        }
+        const days = [...dayMap.values()].sort((a, b) => b.date.localeCompare(a.date)).map(day => ({ ...day, games: [...day.games], by: [...day.by], words: day.words.size }));
+        return { days, title: children.length === 1 ? children[0].name : 'جميع الأطفال', period, periodLabel: periods[period], date: dateText(end), from: period === 'all' ? null : dateText(start),
             sessions: sessions.filter(session => !session.legacy).length, snapshots: sessions.filter(session => session.legacy).length,
             words: words.size, children: children.length, domains, activities: Object.fromEntries(activity),
             acquisition: acquisition(children, start, end, bank),
@@ -87,14 +101,14 @@
     function initReportPage() {
         reportPage = document.getElementById('activity-report');
         if (!reportPage) return;
-        if (!P.active()) { reportPage.innerHTML = '<p class="report-empty">اختر ملف الطفل لعرض تقريره.</p><a class="voc-choice" href="index.html">الرئيسية</a>'; return; }
+        if (!P.active()) { reportPage.innerHTML = '<p class="report-empty">اختر الطفل لعرض تقريره.</p><a class="voc-choice" href="index.html">الرئيسية</a>'; return; }
         const query = new URLSearchParams(location.search); selectedChild = P.isAdmin() ? query.get('child') || null : P.active().id;
         selectedPeriod = Object.hasOwn(periods, query.get('period')) ? query.get('period') : 'all';
         mountReport(false);
         render();
     }
     function mountReport(popup) {
-        reportPage.innerHTML = `<header class="voc-report-toolbar"><div class="voc-dialog-heading"><${popup ? 'h2' : 'h1'} id="report-title" tabindex="-1">ملخص التقدم</${popup ? 'h2' : 'h1'}><div class="voc-choices">${icon('id="report-download"', 'print', 'طباعة التقارير')}${popup ? icon('id="report-close"', 'times', 'إغلاق') : '<a class="voc-choice voc-icon" href="index.html" aria-label="الرئيسية" title="الرئيسية"><i class="fas fa-home" aria-hidden="true"></i></a>'}</div></div><nav class="voc-choices voc-report-periods" aria-label="فترة التقرير">${Object.entries({ day: 'اليوم', week: '٧ أيام', month: '٣٠ يوماً', quarter: '٣ أشهر', halfyear: '٦ أشهر', all: 'الكل' }).map(([period, text]) => `<button type="button" class="voc-choice voc-period" data-period="${period}" aria-label="${periods[period]}" title="${periods[period]}">${text}</button>`).join('')}</nav></header><div id="report-content" aria-live="polite"></div><p id="report-error" role="alert" hidden></p>`;
+        reportPage.innerHTML = `<header class="voc-report-toolbar"><div class="voc-dialog-heading"><${popup ? 'h2' : 'h1'} id="report-title" tabindex="-1">ملخص التقدم</${popup ? 'h2' : 'h1'}><div class="voc-choices">${icon('id="report-download"', 'print', 'طباعة التقارير')}${popup ? icon('id="report-close"', 'times', 'إغلاق') : ''}</div></div><nav class="voc-choices voc-report-periods" aria-label="فترة التقرير">${Object.entries({ day: 'اليوم', week: '٧ أيام', month: '٣٠ يوماً', quarter: '٣ أشهر', halfyear: '٦ أشهر', all: 'الكل' }).map(([period, text]) => `<button type="button" class="voc-choice voc-period" data-period="${period}" aria-label="${periods[period]}" title="${periods[period]}">${text}</button>`).join('')}</nav></header><div id="report-content" aria-live="polite"></div><p id="report-error" role="alert" hidden></p>`;
         reportPage.querySelector('#report-download').onclick = choosePrint;
         reportPage.querySelector('#report-close')?.addEventListener('click', () => reportDialog.close());
         reportPage.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => {
@@ -133,6 +147,7 @@
         model = summarize(P.reportChildren(selectedChild), selectedPeriod);
         const content = reportPage.querySelector('#report-content');
         content.innerHTML = `<div class="report-identity"><h3>${escape(model.title)}</h3><p>${model.periodLabel} · <bdi>${model.date}</bdi></p></div><div class="report-totals"><div><b>${model.sessions}</b><span>جلسات</span></div><div><b>${model.words}</b><span>بطاقات</span></div><div><b>${model.categories.length}</b><span>فئات</span></div></div><div class="report-skill-bars">${skillBar('receptive')}${skillBar('expressive')}</div><p class="voc-note report-key">الأرقام أعلاه دقة الاستجابات في الفترة المحددة. رسوم الاكتساب أدناه تقارن الكلمات المكتسبة بإجمالي كلمات كل فئة.</p><details class="acq-details" data-acquisition-details><summary>تفاصيل الاكتساب حسب الفئة (${model.acquisition.length})</summary><p class="acq-note">آخر اختبار مكتمل لكل كلمة ومهارة؛ تُكتسب الكلمة عند نجاح جميع محاولاتها. التدريب لا يُحتسب اكتساباً، وإعادة الاختبار قد ترفع النسبة أو تخفضها.</p>${chart().bar(model.acquisition, 'اكتساب الكلمات حسب الفئة', 'الفئات')}${chart().pies(model.acquisition)}</details>${model.snapshots ? '<p class="voc-note">البيانات السابقة ملخص لآخر النتائج المحفوظة؛ السجل المفصل يبدأ مع هذا التحديث.</p>' : ''}`;
+        content.querySelector('.report-skill-bars')?.after(...extras());
         // The intervention plan's goals belong to the active child's report.
         if (root.InterventionPlan && (selectedChild == null || selectedChild === P.active().id)) content.append(root.InterventionPlan.reportSection());
         let apps = reportPage.querySelector('[data-report-apps]');
@@ -142,6 +157,41 @@
         reportPage.querySelector('#report-error').hidden = true;
         reportPage.querySelectorAll('[data-period]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.period === selectedPeriod)));
         if (reportPage !== reportDialog) document.title = `${model.title} - ملخص التقدم`;
+    }
+    // ---- 2026-12-01: goals achieved, a clear progress chart and the day-by-day log ----
+    const GAME_NAMES = { where: 'وين؟', matching: 'المطابقة', memory: 'الذاكرة', test: 'اختبار الفهم', rapid: 'اختبار التسمية', workplace: 'مساحة العمل' };
+    const section = (title, html, cls) => { const box = document.createElement('section'); box.className = `report-extra ${cls}`; box.innerHTML = `<h3>${title}</h3>${html}`; return box; };
+    function achievedGoals() {
+        const G = root.InterventionGoals; if (!G || !P.active()) return [];
+        let est = {}; try { est = G.estimate(P.active()) || {}; } catch {}
+        const saved = P.intervention(), ids = new Set([...(saved?.goals || []).map(goal => goal.id), ...Object.keys(est)]), out = [];
+        for (const id of ids) {
+            const goal = saved?.goals?.find(entry => entry.id === id), short = G.short(id); if (!short) continue;
+            const when = goal?.achieved || est[id]?.achieved || (goal?.rating >= G.ACHIEVED ? goal.history?.at(-1)?.date : null);
+            if (when) out.push({ id, text: short.text, long: short.long.title, when });
+        }
+        return out.sort((a, b) => String(b.when).localeCompare(String(a.when)));
+    }
+    function lineChart(days) {
+        const points = days.filter(day => day.receptive.total || day.expressive.total).slice(0, 14).reverse();
+        if (points.length < 2) return '<p class="voc-note">يظهر الرسم بعد يومين من الاختبارات.</p>';
+        const W = 320, H = 150, pad = 26, x = i => pad + i * (W - pad * 2) / (points.length - 1), y = v => H - 18 - v * (H - 36) / 100;
+        const line = domain => { const pts = points.map((day, i) => [x(i), day[domain].total ? y(percent(day[domain])) : null]).filter(p => p[1] != null); if (!pts.length) return '';
+            return `<path class="report-line" pathLength="1" d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')}" stroke="${colors[domain]}"/>${pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" fill="#fff" stroke="${colors[domain]}" stroke-width="3"/>`).join('')}`; };
+        const grid = [0, 50, 80, 100].map(v => `<line x1="${pad}" x2="${W - pad}" y1="${y(v)}" y2="${y(v)}" class="${v === 80 ? 'report-goal-line' : ''}"/><text x="${pad - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+        const labels = points.map((day, i) => i === 0 || i === points.length - 1 ? `<text x="${x(i)}" y="${H - 2}" text-anchor="middle">${day.date.slice(5).replace('-', '/')}</text>` : '').join('');
+        return `<svg class="report-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="الفهم والتسمية يوماً بيوم">${grid}${labels}${line('receptive')}${line('expressive')}</svg>
+            <p class="report-legend"><span style="--c:${colors.receptive}">الفهم</span><span style="--c:${colors.expressive}">التسمية</span><span class="report-legend-goal">خط الهدف 80%</span></p>`;
+    }
+    function extras() {
+        const out = [], goals = achievedGoals(), days = model.days || [];
+        if (goals.length) out.push(section(`الأهداف المتحققة <b>${goals.length}</b>`, `<ul class="report-achieved">${goals.map(goal => `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>${escape(goal.text)}<small>${escape(goal.long)} · <bdi>${dateText(goal.when)}</bdi></small></span></li>`).join('')}</ul>`, 'report-goals-done'));
+        out.push(section('التقدم يوماً بيوم', lineChart(days), 'report-trend'));
+        out.push(section('سجل الأيام', days.length ? `<ol class="report-days">${days.slice(0, 30).map(day => `<li><time><bdi>${day.date.split('-').reverse().join('/')}</bdi></time>
+            <span class="report-day-games">${day.games.map(game => escape(GAME_NAMES[game] || game)).join(' · ')}</span>
+            <span class="report-day-score">${day.receptive.total ? `<b style="color:${colors.receptive}">فهم ${percent(day.receptive)}%</b>` : ''}${day.expressive.total ? `<b style="color:${colors.expressive}">تسمية ${percent(day.expressive)}%</b>` : ''}<em>${day.words} بطاقة</em></span>
+            ${day.by.length ? `<span class="report-day-by">${day.by.map(by => by === 'parents' ? 'الأهل' : 'المعالج').join(' + ')}</span>` : ''}</li>`).join('')}</ol>` : '<p class="voc-note">لا توجد أيام تدريب في هذه الفترة.</p>', 'report-daylog'));
+        return out;
     }
     let pdfLibrary;
     function loadPDF() {

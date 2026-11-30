@@ -39,7 +39,7 @@
                 const before = baseline.children.find(saved => saved.id === child.id);
                 let saved = merged.children.find(entry => entry.id === child.id);
                 if (!saved) { merged.children.push(clone(child)); continue; }
-                for (const field of ['name', 'level', 'role', 'created', 'apps', 'words', 'workspace', 'plan', 'sessions', 'homeLesson', 'wordLevels', 'intervention']) {
+                for (const field of ['name', 'level', 'role', 'created', 'apps', 'words', 'workspace', 'plan', 'sessions', 'homeLesson', 'wordLevels', 'intervention', 'roadmap']) {
                     if (same(child[field], before?.[field])) continue;
                     if (field === 'apps') { saved.apps = { ...saved.apps, ...Object.fromEntries(Object.entries(child.apps || {}).filter(([, value]) => value === true)) }; }
                     else if (field === 'words') {
@@ -87,7 +87,8 @@
             child.created ||= child.sessions.map(session => session.date).filter(Boolean).sort()[0] || null;
         }
         const active = () => data.children.find(child => child.id === data.active) || null;
-        const isAdmin = () => active()?.role === 'admin';
+        // The Hamada/admin owner account was retired on 2026-11-19 (accounts.js hides old records): nobody is admin.
+        const isAdmin = () => false;
         // Therapist mode (password-protected, this tab only) opens every level without changing the child's records.
         const therapist = () => { try { return root.localStorage?.getItem(THERAPIST) === 'on' || root.sessionStorage?.getItem(THERAPIST) === 'on'; } catch { return false; } };
         const key = item => typeof item === 'string' ? item : `${item.catId}_${item.id}`;
@@ -166,15 +167,19 @@
             if (!child || !session.id) return;
             const index = child.sessions.findIndex(saved => saved.id === session.id);
             const entry = { ...session, date: session.date || new Date().toISOString(), records: (session.records || []).map(record => ({ ...record })) };
+            // 2026-12-01: who ran it, for the day-by-day report (parents signed in with name + number, else the therapist).
+            if (!entry.by) { let mode = null; try { mode = JSON.parse(root.localStorage?.getItem('speech-entry-v1'))?.mode; } catch {} entry.by = mode === 'parent' ? 'parents' : 'therapist'; }
             if (index < 0) child.sessions.push(entry);
             else if (child.sessions[index].partial && (!entry.partial || entry.records.length > child.sessions[index].records.length)) child.sessions[index] = entry;
             else return;
             persist();
         }
-        function startPlan(keys, games, difficulty = level()) {
+        // options.only: play exactly these games (the road map's review day is the two tests only);
+        // options.back: where the route ends (the road map comes back to itself).
+        function startPlan(keys, games, difficulty = level(), options = {}) {
             if (!active()) return null;
             keys = [...new Set(keys)];
-            games = modes.filter(mode => mode === 'where' || games.includes(mode));
+            games = modes.filter(mode => (mode === 'where' && !options.only) || games.includes(mode));
             if (!keys.length || !games.length) return null;
             const rank = ['easy', 'moderate', 'advanced'].indexOf(difficulty);
             const level = [2, 4, 6][Math.max(0, rank)];
@@ -184,7 +189,7 @@
                 const batches = mode === 'memory' ? Array.from({ length: Math.ceil(keys.length / level) }, (_, i) => keys.slice(i * level, (i + 1) * level)) : [keys];
                 for (const pool of batches) rounds.push({ mode, keys: pool, settings: { level, length: keys.length, duration: [6, 4, 2][Math.max(0, rank)], labels: false, sound: mode !== 'rapid', fixedPool: true } });
             }
-            active().plan = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, difficulty, keys, rounds, position: 0 }; persist(); return active().plan;
+            active().plan = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, difficulty, keys, rounds, position: 0, ...(options.back ? { back: options.back } : {}) }; persist(); return active().plan;
         }
         const currentRound = () => {
             const plan = active()?.plan;
@@ -199,14 +204,17 @@
             if (evidence && ['receptive', 'expressive'].includes(evidence.domain)) plan.evidence.push({ domain: evidence.domain, records: evidence.records.filter(record => plan.keys.includes(record.key)).map(record => ({ key: record.key, correct: record.correct === true })) });
             plan.position++;
             if (plan.position >= plan.rounds.length) {
-                active().homeLesson = { planId: plan.id, date: new Date().toISOString(), keys: [...plan.keys], evidence: plan.evidence };
+                active().homeLesson = { planId: plan.id, date: new Date().toISOString(), keys: [...plan.keys], evidence: plan.evidence, ...(plan.back ? { back: plan.back } : {}) };
                 active().plan = null;
             }
             persist(); return currentRound();
         }
         return { key, active, isAdmin, therapist, mastered,
             intervention: () => clone(active()?.intervention || null),
-            saveIntervention: plan => { if (!active()) return false; active().intervention = clone(plan); return persist(); }, inLibrary, assessmentDifficulty, wordLevelCompleted, wordLevelUnlocked, completeWordLevel, signIn, record, logSession, startPlan, currentRound, advancePlan, storageOK: () => storageOK,
+            saveIntervention: plan => { if (!active()) return false; active().intervention = clone(plan); return persist(); },
+            // 2026-12-01: the road map's own small record (times each station was played, and the day-by-day log).
+            roadmap: () => clone(active()?.roadmap || { plays: {}, days: {} }),
+            saveRoadmap: map => { if (!active()) return false; active().roadmap = clone(map); return persist(); }, inLibrary, assessmentDifficulty, wordLevelCompleted, wordLevelUnlocked, completeWordLevel, signIn, record, logSession, startPlan, currentRound, advancePlan, storageOK: () => storageOK,
             children: () => data.children.map(({ id, name, role, level }) => ({ id, name, role, level: LEVEL_NAMES[level] ? level : 'easy' })),
             level, setLevel, rename, LEVEL_NAMES,
             reportChildren: id => {
@@ -219,7 +227,7 @@
             scope: name => active() ? `${name}-child-${active().id}${data.accountResets?.[active().id]?`-reset-${data.accountResets[active().id]}`:''}` : name,
             saveWorkspace: workspace => { if (active()) { active().workspace = workspace; persist(); } },
             cancelPlan: () => { if (active()) { active().plan = null; persist(); } },
-            planURL: () => currentRound() ? `${currentRound().mode}.html?plan=1` : 'index.html?workplace=1' };
+            planURL: () => currentRound() ? `${currentRound().mode}.html?plan=1` : (active()?.homeLesson?.back && !active()?.plan ? active().homeLesson.back : 'index.html?workplace=1') };
     }
     const api = { create, STORAGE };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

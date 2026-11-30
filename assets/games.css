@@ -277,3 +277,25 @@ body:is([data-game=matching],[data-game=memory]).compact-playing{background:radi
 
 /* Mirror open: the workspace uses the full width so both squares can grow. */
 body.mirror-on .game-workspace{max-width:100%!important}
+
+/* Game settings as styled pill switches, not browser checkboxes (2026-12-01). */
+.game-page .check-label { min-height:52px; padding:.35rem 1rem .35rem .45rem; border:2px solid #dbe7ee; border-radius:999px; background:#fff; color:#22445a; font-weight:700; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.game-page .check-label:has(input:checked) { border-color:#7cc4e4; background:#eef8fd; }
+.game-page .check-label input[type="checkbox"] { -webkit-appearance:none; appearance:none; flex:none; width:52px; height:30px; margin:0; border-radius:999px; background:#cbd8e1; position:relative; cursor:pointer; transition:background .2s ease; }
+.game-page .check-label input[type="checkbox"]::after { content:""; position:absolute; top:3px; right:3px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 3px #0f2a3a40; transition:transform .2s ease; }
+.game-page .check-label input[type="checkbox"]:checked { background:#0284c7; }
+.game-page .check-label input[type="checkbox"]:checked::after { transform:translateX(-22px); }
+.game-page .check-label input[type="checkbox"]:focus-visible { outline:3px solid #0284c7; outline-offset:3px; }
+@media (prefers-reduced-motion:reduce) { .game-page .check-label input[type="checkbox"], .game-page .check-label input[type="checkbox"]::after { transition:none; } }
+/* 2026-12-01: the preview cards turn over one by one (the card folds to its edge, then shows its back). */
+[data-game=memory] .memory-card.memory-turning{animation:memory-turn-over .26s ease-in var(--turn-delay,0ms) forwards}
+@keyframes memory-turn-over{to{transform:rotateY(90deg) scale(.96)}}
+@media(prefers-reduced-motion:reduce){[data-game=memory] .memory-card.memory-turning{animation:none}}
+/* 2026-12-01: the short card before the automatic repeat round of missed cards. */
+.repeat-note{position:fixed;inset:0;z-index:950;display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;background:#f0f9ffee;color:#0c4a6e;text-align:center;font-family:Cairo,system-ui,sans-serif}
+.repeat-note svg{width:88px;height:88px;padding:18px;border-radius:32px;background:#fff;color:#0284c7;box-shadow:0 14px 34px #0284c733}
+.repeat-note strong{font-size:clamp(26px,7vw,40px)}
+.repeat-note span{font-size:20px;color:#35566b}
+@media (prefers-reduced-motion:no-preference){.repeat-note{animation:repeat-in .35s ease-out both}.repeat-note svg{animation:repeat-spin 1.2s .2s cubic-bezier(.4,0,.2,1) both}}
+@keyframes repeat-in{from{opacity:0}to{opacity:1}}
+@keyframes repeat-spin{from{transform:rotate(-180deg) scale(.6)}to{transform:none}}

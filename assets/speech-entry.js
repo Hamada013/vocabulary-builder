@@ -35,12 +35,20 @@
 .speech-entry h1{margin:4px 0 8px;font-size:26px}
 .speech-entry input{width:100%;box-sizing:border-box;min-height:56px;padding:10px 16px;border:2px solid #dbe7ee;border-radius:18px;background:#fff;color:inherit;font:inherit;font-size:19px;text-align:center}
 .speech-entry input[data-number]{direction:ltr;letter-spacing:.2em;font-weight:800}
+.speech-entry input[data-number]:placeholder-shown{direction:rtl;letter-spacing:normal;font-weight:400}
 .speech-entry input:focus{outline:none;border-color:#0284c7;box-shadow:0 0 0 4px #0284c726}
 .speech-entry button{min-height:56px;border:0;border-radius:18px;font:inherit;font-size:19px;font-weight:800;cursor:pointer}
 .speech-entry [data-enter]{background:#0284c7;color:#fff}.speech-entry [data-enter]:disabled{opacity:.6}
 .speech-entry [data-therapist]{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#18394b;border:2px solid #dbe7ee}.speech-entry [data-therapist] svg{width:22px;height:22px}
 .speech-entry [role=alert]{min-height:1.5em;margin:0;color:#b42318;font-weight:700}
 .speech-entry small{color:#587082;line-height:1.6}
+.speech-entry .speech-entry-hello{margin:-6px 0 4px;font-size:18px;line-height:1.7;color:#35566b}
+.speech-entry [data-therapist]{min-height:48px;margin:6px auto 0;padding:0 20px;font-size:16px;border-radius:999px}
+.speech-entry [data-therapist-box]{display:grid;gap:10px;padding:14px;border-radius:20px;background:#fff;border:2px dashed #cfe0ea}
+.speech-entry [data-therapist-box][hidden]{display:none}
+@media (prefers-reduced-motion:no-preference){.speech-entry form>*{animation:speech-entry-up .45s cubic-bezier(.2,.8,.3,1) both}.speech-entry form>:nth-child(2){animation-delay:.06s}.speech-entry form>:nth-child(3){animation-delay:.12s}.speech-entry form>:nth-child(4){animation-delay:.18s}.speech-entry form>:nth-child(5){animation-delay:.24s}.speech-entry form>:nth-child(n+6){animation-delay:.3s}.speech-entry-logo{animation:speech-entry-pop .6s cubic-bezier(.2,.9,.3,1.3) both!important}}
+@keyframes speech-entry-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes speech-entry-pop{from{opacity:0;transform:scale(.6) rotate(-6deg)}to{opacity:1;transform:none}}
 .speech-entry :focus-visible{outline:3px solid #0284c780;outline-offset:2px}
 body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.speech-parent .suite-account-tools,body.speech-parent .speech-sync-section{display:none!important}`;
     function style() { if (document.getElementById('speech-entry-style')) return; const tag = document.createElement('style'); tag.id = 'speech-entry-style'; tag.textContent = CSS; document.head.append(tag); }
@@ -56,11 +64,13 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
         screen.addEventListener('cancel', event => event.preventDefault());
         const src = logo();
         screen.innerHTML = `<form novalidate>${src ? `<img class="speech-entry-logo" src="${src}" alt="">` : ''}<h1 id="speech-entry-title">${title()}</h1>
+            <p class="speech-entry-hello">أهلاً وسهلاً! اكتبوا اسم الطفل ورقمه كما وصلكم من المعالج.</p>
             <input data-name autocomplete="off" maxlength="60" placeholder="اسم الطفل" aria-label="اسم الطفل" dir="auto">
             <input data-number inputmode="numeric" autocomplete="off" maxlength="7" placeholder="رقم الطفل" aria-label="رقم الطفل">
             <button type="submit" data-enter>دخول</button>
             <p role="alert">${message}</p>
-            <small>الاسم والرقم يصلان من المعالج.</small></form>`;
+            <button type="button" data-therapist aria-expanded="false">${LOCK}المعالج</button>
+            <div data-therapist-box hidden><input data-key type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="رمز المعالج" aria-label="رمز المعالج"></div></form>`;
         document.body.append(screen); closeOthers(); screen.showModal();
         const form = screen.querySelector('form'), alert = screen.querySelector('[role=alert]'), enter = screen.querySelector('[data-enter]');
         const number = screen.querySelector('[data-number]');
@@ -68,6 +78,10 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
             // Only two bars (2026-11-30): the therapist types 013 in the number bar to open everything.
             if (digits(number.value) === CODE) { write({ mode: 'therapist' }); unlock(); return; }
             const d = digits(number.value).slice(0, 6); number.value = d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; };
+        // 2026-12-01: a separate «المعالج» button opens a small box for 013 (013 in the number bar still works).
+        const therapistButton = screen.querySelector('[data-therapist]'), therapistBox = screen.querySelector('[data-therapist-box]'), key = screen.querySelector('[data-key]');
+        therapistButton.onclick = () => { therapistBox.hidden = !therapistBox.hidden; therapistButton.setAttribute('aria-expanded', String(!therapistBox.hidden)); if (!therapistBox.hidden) key.focus(); };
+        key.oninput = () => { if (digits(key.value) === CODE) { write({ mode: 'therapist' }); unlock(); } else if (digits(key.value).length >= 3) { alert.textContent = 'الرمز غير صحيح.'; key.value = ''; } };
         form.onsubmit = async event => {
             event.preventDefault(); alert.textContent = '';
             const name = screen.querySelector('[data-name]').value.trim(), code = digits(number.value);

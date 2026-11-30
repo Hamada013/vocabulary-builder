@@ -89,3 +89,36 @@
 .print-choice[aria-pressed=true]{border-color:#0284c7;background:#f0f9ff}
 .print-choice[aria-pressed=true] .print-tick{border-color:#0284c7;background:#0284c7;color:#fff}
 .print-choice:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+
+/* Parent mode (2026-12-01): parents never see accounts or reports. */
+html.suite-parent [data-child-report], body.speech-parent [data-child-report],
+html.suite-parent [data-child-profile], body.speech-parent [data-child-profile],
+html.suite-parent .child-report-button, body.speech-parent .child-report-button,
+html.suite-parent a[href$="report.html"], body.speech-parent a[href$="report.html"] { display:none !important; }
+
+/* Report extras (2026-12-01): goals achieved, progress chart, day-by-day log. */
+.report-extra{margin:16px 0;padding:16px;border-radius:20px;background:#fff;border:1px solid #e2edf3;box-shadow:0 8px 24px #0f2a3a0f}
+.report-extra h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:18px}.report-extra h3 b{display:grid;place-items:center;min-width:28px;height:28px;border-radius:999px;background:#16a34a;color:#fff;font-size:15px}
+.report-achieved{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.report-achieved li{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:14px;background:#f0fdf4;color:#14532d;font-weight:700;line-height:1.6}
+.report-achieved svg{flex:none;width:26px;height:26px;padding:4px;border-radius:50%;background:#16a34a;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.report-achieved small{display:block;color:#3f6b4f;font-weight:600}
+.report-chart{display:block;width:100%;height:auto;font:600 10px Cairo,sans-serif;fill:#64748b}
+.report-chart line{stroke:#e2e8f0;stroke-width:1}.report-chart .report-goal-line{stroke:#16a34a;stroke-dasharray:4 4}
+.report-line{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.report-legend{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 0;font-size:14px;font-weight:700}.report-legend span::before{content:"";display:inline-block;width:14px;height:4px;margin-inline-end:6px;vertical-align:middle;border-radius:2px;background:var(--c)}
+.report-legend .report-legend-goal::before{background:none;border-top:2px dashed #16a34a}
+.report-days{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.report-days li{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:10px 12px;border-radius:14px;background:#f8fafc}
+.report-days time{grid-row:span 3;align-self:center;padding:6px 8px;border-radius:10px;background:#e0f2fe;color:#0c4a6e;font-weight:800;font-size:14px;direction:ltr}
+.report-day-games{font-weight:800}.report-day-score{display:flex;flex-wrap:wrap;gap:10px;font-size:14px}.report-day-score em{font-style:normal;color:#64748b}
+.report-day-by{font-size:13px;color:#64748b}
+@media (prefers-reduced-motion:no-preference){
+ .report-line{stroke-dasharray:1;stroke-dashoffset:1;animation:report-draw 1.2s .2s ease-out forwards}
+ .report-chart circle{animation:report-pop .3s 1.1s both}
+ .report-extra{animation:report-up .45s ease-out both}
+ .report-achieved li,.report-days li{animation:report-up .4s ease-out both}.report-achieved li:nth-child(2),.report-days li:nth-child(2){animation-delay:.05s}.report-achieved li:nth-child(n+3),.report-days li:nth-child(n+3){animation-delay:.1s}
+}
+@keyframes report-draw{to{stroke-dashoffset:0}}
+@keyframes report-pop{from{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(0)}to{opacity:1}}
+@keyframes report-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}

@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <script src="assets/entry-guard.js" data-app="voc"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>ملخص التقدم - كلمة</title>
     <link rel="manifest" href="manifest.webmanifest">
@@ -21,6 +22,7 @@
     <script defer src="assets/progress.js"></script>
     <link rel="stylesheet" href="assets/acquisition-charts.css">
     <script defer src="assets/acquisition-charts.js"></script>
+    <script defer src="assets/intervention-goals.js"></script>
     <script defer src="assets/reports.js"></script>
     <link rel="stylesheet" href="assets/flow-ui.css">
     <script defer src="assets/flow-ui.js"></script>
@@ -31,5 +33,7 @@
 <body class="voc-report-body">
     <main id="activity-report" class="voc-report-page" aria-labelledby="report-title"></main>
     <noscript>فعّل JavaScript لعرض التقرير.</noscript>
+<link rel="stylesheet" href="assets/suite-footer.css">
+<script defer src="assets/suite-footer.js" data-hide=".game-back,[data-suite-menu]" data-tools="[data-child-report],[data-open-plan]" data-tabs='[{"label": "الخريطة", "icon": "map", "href": "roadmap.html"}, {"label": "اليوم", "icon": "star", "href": "roadmap.html#today"}, {"label": "الألعاب", "icon": "games", "href": "games.html"}, {"label": "الطفل", "icon": "child", "go": "[data-child-profile]", "parent": false}]'></script>
 </body>
 </html>

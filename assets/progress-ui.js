@@ -25,7 +25,7 @@
             else {
                 dialog.close();
                 document.querySelectorAll('[data-child-profile]').forEach(button => { button.querySelector('.child-name').textContent = P.active().name; button.setAttribute('aria-label', `ملف الطفل: ${P.active().name}`); });
-                document.querySelectorAll('[data-child-report]').forEach(report => { report.disabled = !P.active(); report.setAttribute('aria-label', P.isAdmin() ? 'تقرير جميع الأطفال' : 'تقرير الطفل'); report.title = report.getAttribute('aria-label'); });
+                document.querySelectorAll('[data-child-report]').forEach(report => { report.disabled = !P.active(); report.setAttribute('aria-label', 'تقرير الطفل'); report.title = report.getAttribute('aria-label'); });
                 window.dispatchEvent(new Event('voc-profile-memorychange'));
             }
         };
@@ -78,17 +78,16 @@
         dialog.addEventListener('cancel', event => { if (!P.active()) event.preventDefault(); });
         // The account button lives on the home screen (and game pages), not in the workplace tools.
         for (const host of document.querySelectorAll('.app-home-tools, #workplace-view > header, .game-header')) {
-            const button = document.createElement('button'); button.type = 'button'; button.className = 'child-button'; button.dataset.childProfile = ''; if (P.isAdmin()) button.classList.add('admin-profile');
-            button.setAttribute('aria-label', `ملف الطفل: ${P.active()?.name || 'دخول'}`);
-            const icon = document.createElement('i'); icon.className = P.isAdmin() ? 'fas fa-user-shield' : 'fas fa-user'; icon.setAttribute('aria-hidden', 'true');
+            const button = document.createElement('button'); button.type = 'button'; button.className = 'child-button'; button.dataset.childProfile = '';             button.setAttribute('aria-label', `الطفل: ${P.active()?.name || 'دخول'}`);
+            const icon = document.createElement('i'); icon.className = 'fas fa-user'; icon.setAttribute('aria-hidden', 'true');
             const name = document.createElement('span'); name.className = 'child-name'; name.textContent = P.active()?.name || 'اسم الطفل'; button.append(icon, name);
             // The active child's drawn head replaces the generic person icon (accounts.js loads after this file).
-            const showHead = () => { const chip = !P.isAdmin() && P.active() && window.SuiteAccounts?.avatarFor(P.active()); if (!chip) return; const holder = document.createElement('span'); holder.className = 'suite-account-chip'; holder.append(chip); button.firstElementChild.replaceWith(holder); };
+            const showHead = () => { const chip = P.active() && window.SuiteAccounts?.avatarFor(P.active()); if (!chip) return; const holder = document.createElement('span'); holder.className = 'suite-account-chip'; holder.append(chip); button.firstElementChild.replaceWith(holder); };
             if (window.SuiteAccounts) showHead(); else window.addEventListener('DOMContentLoaded', showHead, { once: true });
             window.addEventListener('suite-avatar-change', showHead);
             button.addEventListener('click', open); if (!host.matches('#workplace-view > header')) host.append(button);
             const report = document.createElement('button'); report.type = 'button'; report.className = 'child-report-button'; report.dataset.childReport = '';
-            report.setAttribute('aria-label', P.isAdmin() ? 'تقرير جميع الأطفال' : 'تقرير الطفل'); report.title = report.getAttribute('aria-label');
+            report.setAttribute('aria-label', 'تقرير الطفل'); report.title = report.getAttribute('aria-label');
             report.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-4M9 2h6v4H9zM8 16v-3m4 3V9m4 7v-5"/></svg>';
             report.disabled = !P.active(); report.onclick = () => { window.dispatchEvent(new Event('voc-profile-open')); window.VocReports.open(); }; host.append(report);
 

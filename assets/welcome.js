@@ -59,7 +59,7 @@
    await wait(reduced?150:1100,signal);dialog.dataset.phase='bounce';
    dialog.querySelector('[data-welcome-status]').textContent=brands[app][0];await wait(reduced?250:650,signal);
    const {progress}=await connection;if(signal.aborted)return;
-   if(progress.active())finish();else showName();
+   finish(); // 2026-12-01: never ask the name here; assets/speech-entry.js is the one first screen.
   }catch(error){if(error.name!=='AbortError')finish();}
  }
  function init(){

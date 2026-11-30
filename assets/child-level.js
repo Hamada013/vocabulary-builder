@@ -39,17 +39,19 @@
             list.append(option); return option;
         });
         function show(id) { value = id; trigger.dataset.level = id; trigger.innerHTML = `<span>${NAMES[id]}</span>${chevron}`; trigger.setAttribute('aria-label', `${label}: ${NAMES[id]}`); trigger.title = label; options.forEach(option => option.setAttribute('aria-selected', String(option.dataset.level === id))); }
+        // 2026-12-01: the list opens in its own small window on top of everything (a top-layer dialog), so the
+        // accounts window can never clip it or push it off screen.
+        const sheet = document.createElement('dialog'); sheet.className = 'child-level-sheet'; sheet.dir = 'rtl';
+        const heading = document.createElement('h2'); heading.textContent = label; sheet.append(heading, list);
+        sheet.addEventListener('click', event => { if (event.target === sheet) close(true); });
+        sheet.addEventListener('cancel', event => { event.preventDefault(); close(true); });
         function open() {
-            closeOpen(); list.hidden = false; trigger.setAttribute('aria-expanded', 'true'); openMenu = { wrap, close };
-            // Open upwards when there is no room below (the list sits inside a scrolling dialog).
-            // Fixed to the screen (2026-11-30): the accounts list clips anything absolute inside it.
-            list.classList.remove('above'); const t = trigger.getBoundingClientRect(), h = list.offsetHeight, w = list.offsetWidth;
-            const up = t.bottom + 6 + h > root.innerHeight - 8 && t.top - 6 - h > 8;
-            Object.assign(list.style, { position: 'fixed', top: (up ? t.top - 6 - h : t.bottom + 6) + 'px', bottom: 'auto', left: Math.max(8, Math.min(t.right - w, root.innerWidth - w - 8)) + 'px', right: 'auto', insetInlineStart: 'auto', zIndex: 1000 });
-            if (!list.dataset.fixed) { list.dataset.fixed = '1'; wrap.closest('dialog,.suite-account-dialog')?.addEventListener('scroll', () => close(), { passive: true, capture: true }); }
+            closeOpen(); if (!sheet.isConnected) document.body.append(sheet);
+            list.hidden = false; trigger.setAttribute('aria-expanded', 'true'); openMenu = { wrap: sheet, close };
+            if (typeof sheet.showModal === 'function' && !sheet.open) sheet.showModal();
             options.find(option => option.dataset.level === value).focus();
         }
-        function close(focus = false) { list.hidden = true; trigger.setAttribute('aria-expanded', 'false'); if (openMenu?.wrap === wrap) openMenu = null; if (focus) trigger.focus(); }
+        function close(focus = false) { list.hidden = true; if (sheet.open) sheet.close(); trigger.setAttribute('aria-expanded', 'false'); if (openMenu?.wrap === sheet) openMenu = null; if (focus) trigger.focus(); }
         trigger.onclick = () => list.hidden ? open() : close();
         trigger.onkeydown = event => { if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); open(); } };
         list.onkeydown = event => {
@@ -57,7 +59,7 @@
             if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); options[(at + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length].focus(); }
             else if (event.key === 'Tab') close();
         };
-        show(NAMES[value] ? value : 'easy'); wrap.append(trigger, list);
+        show(NAMES[value] ? value : 'easy'); wrap.append(trigger); // the list lives in its own window (sheet)
         return wrap;
     }
     root.ChildLevel = { NAMES, chips, menu };

@@ -107,7 +107,7 @@
         const items = data.categories.flatMap(category => category.items);
         const byKey = new Map(items.map(item => [item.key, item]));
         const params = new URLSearchParams(location.search);
-        let plan = null, words = [], trials = [], index = 0, records = [], ticket = 0, sessionId = null, started = null;
+        let plan = null, words = [], trials = [], index = 0, records = [], ticket = 0, sessionId = null, started = null, repeating = false, thenGo = null;
         let count = 2, mistakes = 0, finished = false, lastWords = [], sceneTurn = Math.floor(Math.random() * SCENES.length);
         let blip = null;
 
@@ -193,15 +193,15 @@
         }
 
         // ---------- Session ----------
-        async function start(list, level = P.level()) {
+        async function start(list, level = P.level(), only = null) {
             words = [...new Map(list.map(item => [item.key, item])).values()];
-            lastWords = words;
-            trials = buildTrials(words.map(item => item.key));
+            if (!only) { lastWords = words; repeating = false; thenGo = null; }
+            trials = buildTrials(only || words.map(item => item.key));
             index = 0; records = []; finished = false; mistakes = 0; count = cardCount(level);
             sessionId = `${mode}-${Date.now()}-${Math.random().toString(36).slice(2)}`; started = new Date().toISOString();
             show('play'); renderStars(); $('#mini-stage').replaceChildren();
             const t = ++ticket;
-            await demo(byKey.get(trials[0]), t); if (!alive(t)) return;
+            if (!only) { await demo(byKey.get(trials[0]), t); if (!alive(t)) return; }
             // The 1-2-3 countdown follows the demonstration.
             if (root.VocCountdown && !await root.VocCountdown.start()) { if (alive(t)) needTap(next); return; }
             if (alive(t)) next();
@@ -250,8 +250,17 @@
 
         async function finish(partial) {
             if (finished) return; finished = true; ++ticket; V.stop();
-            if (records.length) P.logSession({ id: sessionId, started, source: mode, domain: meta.domain, kind: 'practice', partial,
+            if (records.length) P.logSession({ id: sessionId, started, source: mode, domain: meta.domain, kind: 'practice', partial, ...(repeating ? { review: true } : {}),
                 records: records.map(record => ({ key: record.key, correct: Number(record.correct), total: 1 })) });
+            // 2026-12-01: words that needed help come back at once in a short repeat round (practice only).
+            const missedKeys = [...new Set(records.filter(record => !record.correct).map(record => record.key))];
+            if (!partial && repeating && thenGo) { location.replace(thenGo); return; }
+            if (!partial && !repeating && missedKeys.length) {
+                let next = null;
+                if (plan) { P.advancePlan(plan.id, plan.position, null); next = P.planURL(); plan = null; }
+                await repeatNote(); repeating = true; thenGo = next;
+                void start(words, count === 2 ? 'easy' : count === 3 ? 'moderate' : 'advanced', missedKeys); return;
+            }
             if (plan && !partial) {
                 P.advancePlan(plan.id, plan.position, null);
                 await V.say('done-1');
@@ -265,6 +274,12 @@
             if (!partial) void V.say('done-1');
         }
 
+        function repeatNote() {
+            const note = document.createElement('div'); note.className = 'repeat-note'; note.setAttribute('role', 'status');
+            note.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg><strong>نعيد الصور مرة كمان</strong><span>بس الصور اللي صعبت علينا</span>';
+            document.body.append(note);
+            return new Promise(resolve => setTimeout(() => { note.remove(); resolve(); }, 1800));
+        }
         // ---------- Controls ----------
         $('#mini-replay').addEventListener('click', () => { const item = byKey.get(trials[index]); if (item) void ask(item, ticket); });
         const pauseDialog = $('#mini-pause');

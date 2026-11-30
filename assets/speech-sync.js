@@ -54,6 +54,8 @@
         }
         const all = list.map(entry => ({ id: entry.id, ...entry.data() }));
         root.SpeechEntry?.refresh?.(all);
+        // 2026-12-01: keep each clinic child's birth date on this device (the road map's daily training uses the age).
+        try { const births = {}; for (const child of all) if (child.birth) births[child.id] = child.birth; localStorage.setItem('speech-child-birth-v1', JSON.stringify(births)); } catch {}
         sync.children = all.filter(child => !child.removed && (child.apps || []).includes(HOME));
         return sync.children;
     }

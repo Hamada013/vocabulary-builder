@@ -28,6 +28,7 @@ for (const page of release.shell.filter(url => url.endsWith('.html'))) {
         new vm.Script(script[1], { filename: page }).runInContext(sandbox);
     }
     if (page === 'report.html') { assert.ok(source.includes('assets/reports.js')); continue; }
+    if (page === 'roadmap.html') { assert.ok(source.includes('assets/road-map.js') && source.includes('assets/word-levels.js')); continue; }
     if (page !== 'index.html') {
         const simple = page === 'where.html';
         assert.ok(source.includes(simple ? 'assets/mini-games.js' : 'assets/games.js'), `${page} must load its game engine`);

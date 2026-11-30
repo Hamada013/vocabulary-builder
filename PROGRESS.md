@@ -64,3 +64,12 @@ The report's collapsed category details contain grouped bars (baby blue comprehe
 ## Workplace delete mode
 
 The trash button toggles a temporary red edit mode. Only filled cards wiggle; pressing a card empties that slot without sound or a dialog. Empty slots do nothing while the mode is active. Toggle the trash button or press Escape to finish; clearing the last card also ends the mode. Leaving the workplace, changing profiles, or starting practice/testing exits it. Deleted card assignments are saved, while delete mode itself is not restored after reload. Reduced-motion preferences keep the red borders without the wiggle. Run `npm run test:delete:browser`, with `APP_ENGINE=webkit` for WebKit. The matching local `assets/delete-mode.css` in VOC and SENB is intentionally identical.
+
+## Road map and today's training (2026-12-01)
+
+- `roadmap.html` (`assets/road-map.js` / `.css`), footer tabs «الخريطة» and «اليوم». The road is a path of training days. Each day practises the current station: one short-term goal of the child's plan (or the ready plan for the account level: سهل→بداية, متوسط→متوسط, متقدم→متقدم). A station gets its star at 80%.
+- Cards per game follow the account level (2 / 4 / 6) in every game of the day (one `VocProgress.startPlan` template). The child's age (birth date from the reports page, kept by `speech-sync.js` in `speech-child-birth-v1`) sets how many games a day: under 3 → 2, 3–4 → 3, 5+ → all.
+- After every 4 training days comes a review: comprehension and naming tests only, with all their words. Words missed there come back as the next day («نعيد»).
+- Parents see the path and stars only. The old word-levels window in the workplace was removed; the road map still uses `word-levels.js` to choose words.
+- After any game (route or alone) the missed cards come back at once in a short unscored repeat round of the same game.
+- The report adds goals achieved, a day-by-day chart (comprehension and naming, 80% line) and a day log with who ran each day (`session.by`).

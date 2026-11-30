@@ -4,7 +4,7 @@
  *         data-hide="SEL, SEL" data-card="SEL"></script>
  * TAB = {"label":"الألعاب","icon":"games","go":"SEL" | "href":"games.html" | "items":["SEL", …],"parent":true}
  *   go: clicks that existing button (the app keeps its own behaviour); href: opens a page; items: a small sheet of buttons.
- *   parent:false hides the tab in parent mode; keep:true leaves the original button visible (e.g. a big home card). Home (first) and المعالج (last) are always added.
+ *   parent:false hides the tab in parent mode; therapist:false hides it outside parent mode; keep:true leaves the original button visible (e.g. a big home card). Home (first) and المعالج (last) are always added.
  * A selector may end in @text to pick the button whose label or aria-label contains that text.
  * Parent mode (parents signed in with name + number, assets/speech-entry.js) shows a reduced footer: no therapist sheet,
  * no accounts, no parent:false tabs. Header buttons the footer took over are hidden (data-suite-moved) but still work. */
@@ -66,7 +66,7 @@
         if (bar) {
             bar.querySelectorAll('[data-tab]').forEach(button => {
                 const tab = tabs[button.dataset.tab];
-                const hide = !!((parent && tab.parent === false) || (tab.go && !one(tab.go)) || (tab.items && !tab.items.some(one)));
+                const hide = !!((parent && tab.parent === false) || (!parent && tab.therapist === false) || (tab.go && !one(tab.go)) || (tab.items && !tab.items.some(one)));
                 if (button.hidden !== hide) button.hidden = hide;
             });
             const t = bar.querySelector('[data-tab-therapist]'), on = isOpen();
