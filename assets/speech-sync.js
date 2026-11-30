@@ -255,6 +255,10 @@
     }
     function extend(host) {
         host.querySelectorAll('[data-clinic-child]').forEach(row => row.remove());
+        // 2026-11-30: with the therapist switch open, every clinic child for this app shows here by itself. A device
+        // not signed in yet gets one row to sign in with the clinic account; after that the list fills itself.
+        if (!state() && therapistOpen() && read('speech-entry-v1', null)?.mode !== 'parent') { signInRow(host); return; }
+        if (state() && therapistOpen() && Date.now() - (sync.tried || 0) > 20000) { sync.tried = Date.now(); setTimeout(run, 0); }
         const list = state() ? waiting() : []; if (!list.length) return;
         style();
         const grid = host.querySelector('.suite-account-grid'); if (!grid) return;
@@ -268,6 +272,23 @@
             item.append(face, select); grid.append(item);
         }
         grid.hidden = false;
+        const empty = host.querySelector('.suite-account-empty'); if (empty) empty.hidden = true;
+    }
+
+    function signInRow(host) {
+        style();
+        const grid = host.querySelector('.suite-account-grid'); if (!grid) return;
+        const item = document.createElement('div'); item.className = 'suite-account-row'; item.setAttribute('role', 'listitem'); item.dataset.clinicChild = 'sign-in';
+        const face = document.createElement('span'); face.className = 'suite-account-avatar-button speech-sync-face'; face.innerHTML = ICONS.cloud; face.setAttribute('aria-hidden', 'true');
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'suite-account-select';
+        go.innerHTML = `<span class="suite-account-text"><span class="suite-account-name">إظهار أطفال العيادة</span><span class="suite-account-meta">${escape(sync.error || 'سجّل الدخول بحساب العيادة مرة واحدة على هذا الجهاز')}</span></span>`;
+        go.onclick = async () => {
+            go.disabled = true; go.querySelector('.suite-account-meta').textContent = 'جارٍ تسجيل الدخول…'; sync.error = '';
+            try { if (await signInOwner()) await run(); }
+            catch (error) { sync.error = String(error?.code || '').includes('closed-by-user') ? '' : 'تعذّر تسجيل الدخول. تحقق من الاتصال وأعد المحاولة.'; }
+            go.disabled = false; paint();
+        };
+        item.append(face, go); grid.prepend(item); grid.hidden = false;
         const empty = host.querySelector('.suite-account-empty'); if (empty) empty.hidden = true;
     }
 
@@ -325,7 +346,7 @@
             new MutationObserver(() => { b.hidden = plan.hidden; }).observe(plan, { attributes: true, attributeFilter: ['hidden'] });
             plan.after(b); paint();
         }
-        document.querySelectorAll('.suite-account-browser').forEach(host => { if (!host.querySelector('[data-clinic-child]') && state() && waiting().length) extend(host); });
+        document.querySelectorAll('.suite-account-browser').forEach(host => { if (!host.querySelector('[data-clinic-child]') && (state() ? waiting().length : therapistOpen())) extend(host); });
     }
     function init() {
         if (root.SuiteAccounts) root.SuiteAccounts.extend = extend;

@@ -42,8 +42,11 @@
         function open() {
             closeOpen(); list.hidden = false; trigger.setAttribute('aria-expanded', 'true'); openMenu = { wrap, close };
             // Open upwards when there is no room below (the list sits inside a scrolling dialog).
-            list.classList.remove('above'); const box = list.getBoundingClientRect(), bounds = wrap.closest('dialog')?.getBoundingClientRect();
-            if (box.bottom > Math.min(root.innerHeight, bounds?.bottom || root.innerHeight) - 8) list.classList.add('above');
+            // Fixed to the screen (2026-11-30): the accounts list clips anything absolute inside it.
+            list.classList.remove('above'); const t = trigger.getBoundingClientRect(), h = list.offsetHeight, w = list.offsetWidth;
+            const up = t.bottom + 6 + h > root.innerHeight - 8 && t.top - 6 - h > 8;
+            Object.assign(list.style, { position: 'fixed', top: (up ? t.top - 6 - h : t.bottom + 6) + 'px', bottom: 'auto', left: Math.max(8, Math.min(t.right - w, root.innerWidth - w - 8)) + 'px', right: 'auto', insetInlineStart: 'auto', zIndex: 1000 });
+            if (!list.dataset.fixed) { list.dataset.fixed = '1'; wrap.closest('dialog,.suite-account-dialog')?.addEventListener('scroll', () => close(), { passive: true, capture: true }); }
             options.find(option => option.dataset.level === value).focus();
         }
         function close(focus = false) { list.hidden = true; trigger.setAttribute('aria-expanded', 'false'); if (openMenu?.wrap === wrap) openMenu = null; if (focus) trigger.focus(); }

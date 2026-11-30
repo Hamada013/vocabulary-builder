@@ -60,12 +60,14 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
             <input data-number inputmode="numeric" autocomplete="off" maxlength="7" placeholder="رقم الطفل" aria-label="رقم الطفل">
             <button type="submit" data-enter>دخول</button>
             <p role="alert">${message}</p>
-            <button type="button" data-therapist>${LOCK}المعالج</button>
             <small>الاسم والرقم يصلان من المعالج.</small></form>`;
         document.body.append(screen); closeOthers(); screen.showModal();
         const form = screen.querySelector('form'), alert = screen.querySelector('[role=alert]'), enter = screen.querySelector('[data-enter]');
         const number = screen.querySelector('[data-number]');
-        number.oninput = () => { const d = digits(number.value).slice(0, 6); number.value = d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; };
+        number.oninput = () => {
+            // Only two bars (2026-11-30): the therapist types 013 in the number bar to open everything.
+            if (digits(number.value) === CODE) { write({ mode: 'therapist' }); unlock(); return; }
+            const d = digits(number.value).slice(0, 6); number.value = d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; };
         form.onsubmit = async event => {
             event.preventDefault(); alert.textContent = '';
             const name = screen.querySelector('[data-name]').value.trim(), code = digits(number.value);
@@ -81,14 +83,6 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
                 try { sessionStorage.setItem(WELCOME_KEY, '1'); } catch {}
                 open(true);
             } catch (error) { alert.textContent = /[؀-ۿ]/.test(error?.message || '') ? error.message : 'الاسم أو الرقم غير صحيح.'; enter.disabled = false; enter.textContent = 'دخول'; }
-        };
-        // The therapist bar turns into the 013 box.
-        screen.querySelector('[data-therapist]').onclick = event => {
-            const bar = event.currentTarget, box = document.createElement('input');
-            box.type = 'password'; box.inputMode = 'numeric'; box.autocomplete = 'off'; box.maxLength = 8; box.placeholder = 'رمز المعالج'; box.setAttribute('aria-label', 'رمز المعالج');
-            bar.replaceWith(box); box.focus();
-            box.oninput = () => { if (digits(box.value) === CODE) { write({ mode: 'therapist' }); unlock(); } };
-            box.onkeydown = key => { if (key.key === 'Enter') { key.preventDefault(); if (digits(box.value) !== CODE) { alert.textContent = 'رمز المعالج غير صحيح.'; box.select(); } } };
         };
         screen.querySelector('[data-name]').focus();
         // The parent's personal link (saved by the «تطبيقاتي» page, or #c=&n= on this app's own address): fill in the

@@ -61,7 +61,8 @@
         document.documentElement.classList.toggle('suite-parent', parent);
         const move = el => { if (!el.hasAttribute('data-suite-moved')) el.setAttribute('data-suite-moved', ''); };
         for (const tab of tabs) { if (tab.go && !tab.keep) all(tab.go).forEach(move); if (tab.items && tab.hideItems !== false) tab.items.forEach(sel => all(sel).forEach(move)); }
-        [...all(THERAPIST), ...all(TOOLS), ...all(cfg.hide)].forEach(move);
+        // The 013 lock stays in the header (2026-11-30); the footer tab is a second way to it.
+        [...all(TOOLS), ...all(cfg.hide)].forEach(move);
         if (bar) {
             bar.querySelectorAll('[data-tab]').forEach(button => {
                 const tab = tabs[button.dataset.tab];
@@ -125,8 +126,12 @@
         // Only this card on the home screen: hide the old contact line with the email (just the link if it shares a block with the card).
         document.querySelectorAll('a[href^="mailto:slp.ahmadghanem"]').forEach(a => {
             if (a.closest('.suite-card')) return;
-            const wrap = a.closest('footer,p');
-            (wrap && !wrap.contains(box) ? wrap : a).style.display = 'none';
+            // 2026-11-30: also the name/«Latakia» lines around it, so only the card is left.
+            const wrap = a.closest('footer') || a.closest('p');
+            if (!wrap) { a.style.display = 'none'; return; }
+            if (!wrap.contains(box)) { wrap.style.display = 'none'; return; }
+            [...wrap.children].forEach(el => { if (!el.contains(box) && !box.contains(el)) el.style.display = 'none'; });
+            [...wrap.childNodes].forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = ''; });
         });
     }
 
