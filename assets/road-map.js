@@ -2,8 +2,7 @@
  *
  * The road is a path of training days. Each day practises the current station: one short-term goal of the child's
  * intervention plan (or of the ready plan for the account level), in goal order. A station gets its star at 80%.
- * - Learn day: new words for the station, games fitted to the goal; the number of games follows the child's age
- *   (birth date from the reports page): under 3 → 2 games, 3–4 → 3 games, 5+ → all.
+ * - Learn day: new words for the station and the games fitted to the goal (age is never used).
  * - After every 4 learn days comes a review day: the two tests only (comprehension + naming) with all their words.
  * - Words missed in a review come back as the next day («نعيد») before any new words.
  * Cards per game always follow the account level (سهل 2, متوسط 4, متقدم 6): every game of a day uses the same
@@ -68,8 +67,8 @@
         return clinicId && births[clinicId] ? births[clinicId] : null;
     }
     function ageYears() { const b = birth(); if (!b) return null; const ms = Date.now() - Date.parse(b); return Number.isFinite(ms) && ms > 0 ? ms / (365.25 * 864e5) : null; }
-    // No birth date yet: the short, easy day (2 games). (2026-12-01)
-    const gamesForAge = (games, age) => age == null ? games.slice(0, 2) : age >= 5 ? games : games.slice(0, age < 3 ? 2 : 3);
+    // 2026-12-01: age never decides how much a child does (an older child may lack younger skills): all the goal's games.
+    const gamesForAge = games => games;
 
     // ---- Stations: the plan's goals (or the ready plan for the level), in goal order ----
     function goalValue(id, estimates, saved) {
@@ -162,7 +161,21 @@
     function dayColor(day, list) { return day.type === 'review' ? '#eab308' : day.type === 'repeat' ? '#ef4444' : COLORS[stationOf(list, day.station)?.long] || '#0ea5e9'; }
     function stationName(station) { return therapist() ? station.text : FRIENDLY[station.long] || station.title; }
 
+    // 2026-12-01: the parents' message after today's road day (share or copy), shown on top of the map.
+    function parentsCard(map) {
+        document.querySelector('.road-parents')?.remove();
+        const day = map.list.filter(d => d.done).at(-1); if (!day || String(day.done).slice(0, 10) !== new Date().toISOString().slice(0, 10)) return;
+        const words = day.keys.map(key => byKey.get(key)?.name).filter(Boolean), name = P.active()?.name || '';
+        const text = `مرحباً! اليوم تدرّب ${name} على هالكلمات: ${words.join('، ')}.\nبالبيت: اختاروا كلمتين وقولوهم وقت اللعب أو الأكل، واستنّوا شوي حتى يحاول ${name} يقولها. شجّعوه على كل محاولة.`;
+        const card = document.createElement('section'); card.className = 'road-parents'; card.setAttribute('aria-label', 'رسالة الأهل');
+        card.innerHTML = `<h2>رسالة الأهل لليوم</h2><p></p><div><button type="button" data-share>مشاركة</button><button type="button" data-copy>نسخ</button></div>`;
+        card.querySelector('p').textContent = text;
+        card.querySelector('[data-share]').onclick = () => navigator.share ? navigator.share({ text }).catch(() => {}) : open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        card.querySelector('[data-copy]').onclick = async event => { try { await navigator.clipboard.writeText(text); event.target.textContent = 'نُسخ'; } catch {} };
+        $('#road-path').before(card);
+    }
     function renderMap(map, list, next) {
+        parentsCard(map);
         const host = $('#road-path'); host.replaceChildren();
         // Future days so the child sees where the road goes (types only, words decided on the day).
         const future = []; let learns = 0;
@@ -196,7 +209,7 @@
             host.append(node);
         });
         $('#road-empty').hidden = !!days.length;
-        requestAnimationFrame(() => host.querySelector('.road-day.now')?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }));
+        requestAnimationFrame(() => document.querySelector('.road-parents') ? scrollTo(0, 0) : host.querySelector('.road-day.now')?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }));
     }
     function cards(keys) {
         return keys.map(key => byKey.get(key)).filter(Boolean).map(item => `<figure class="road-card"><img src="${escape(item.image)}" alt="" loading="lazy"><figcaption>${escape(item.name)}</figcaption></figure>`).join('');

@@ -77,7 +77,26 @@
                 t.setAttribute('aria-label', on ? 'المعالج: مفتوح' : 'المعالج: مقفل');
             }
         }
-        card();
+        card(); streak();
+    }
+    // 2026-12-01: a gentle streak on the home screen — consecutive days (ending today or yesterday) with 2+ minutes of
+    // practice in this app, from the usage that assets/speech-sync.js counts. Shown from 2 days; nothing is ever taken away.
+    function streak() {
+        if (!bar) return;
+        const app = document.querySelector('script[src*="speech-sync"][data-app]')?.dataset.app, kid = root.InterventionGoals?.APP?.progress?.()?.active?.();
+        let days = 0;
+        try {
+            const mine = JSON.parse(localStorage.getItem('speech-usage-v1'))?.[app]?.[kid?.id] || {}, key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const d = new Date(); if (!((mine[key(d)] || 0) >= 120)) d.setDate(d.getDate() - 1);
+            while ((mine[key(d)] || 0) >= 120) { days++; d.setDate(d.getDate() - 1); }
+        } catch {}
+        let pill = document.querySelector('.suite-streak');
+        const home = bar.querySelector('button'), badge = home?.querySelector('.suite-streak');
+        if (days < 2) { badge?.remove(); home?.removeAttribute('data-streak'); return; }
+        if (badge?.dataset.days === String(days)) return;
+        const b = badge || Object.assign(document.createElement('b'), { className: 'suite-streak' }); b.dataset.days = days; b.textContent = days.toLocaleString('ar-EG');
+        home.querySelector('i').append(b); home.dataset.streak = days;
+        home.setAttribute('aria-label', `الرئيسية · ${days.toLocaleString('ar-EG')} أيام متتالية`); home.title = home.getAttribute('aria-label');
     }
 
     function openSheet(title, buttons) {

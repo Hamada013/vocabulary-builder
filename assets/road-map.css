@@ -78,3 +78,11 @@
 .road-home{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:#fff;color:#0369a1;box-shadow:0 4px 14px #0f2a3a1a;order:2}
 .road-home svg{width:26px;height:26px}
 .road-body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+/* 2026-12-01: the parents' message after today's road day. */
+.road-parents{width:min(560px,calc(100% - 32px));margin:12px auto 0;padding:14px 16px;box-sizing:border-box;border-radius:20px;background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d}
+.road-parents h2{margin:0 0 6px;font-size:17px}
+.road-parents p{margin:0 0 10px;font-size:15px;line-height:1.7;white-space:pre-line}
+.road-parents div{display:flex;gap:8px}
+.road-parents button{flex:1;min-height:48px;border:0;border-radius:14px;background:#16a34a;color:#fff;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
+.road-parents button[data-copy]{background:#fff;color:#166534;border:2px solid #bbf7d0}
+.road-parents button:focus-visible{outline:3px solid #0284c7;outline-offset:2px}

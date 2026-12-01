@@ -180,3 +180,6 @@
 @media (prefers-reduced-motion: reduce) {
     :is(#homeView, #home-view) .app-home-action { transition: none; }
 }
+
+/* 2026-12-01: every header icon is at least 44 px (the 013 lock was 40). */
+.app-home-shell .app-home-icon,.app-home-shell [data-therapist]{min-width:44px!important;min-height:44px!important}
