@@ -50,6 +50,8 @@
 @keyframes speech-entry-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes speech-entry-pop{from{opacity:0;transform:scale(.6) rotate(-6deg)}to{opacity:1;transform:none}}
 .speech-entry :focus-visible{outline:3px solid #0284c780;outline-offset:2px}
+/* 2026-12-01: children come only from the reports page (+): no add row in any app's accounts window. */
+form:has(.account-add-row){display:none!important}
 body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.speech-parent .suite-account-tools,body.speech-parent .speech-sync-section{display:none!important}`;
     function style() { if (document.getElementById('speech-entry-style')) return; const tag = document.createElement('style'); tag.id = 'speech-entry-style'; tag.textContent = CSS; document.head.append(tag); }
     const logo = () => document.querySelector('header img, .brand img, img[src*="logo"]')?.src || document.querySelector('link[rel="apple-touch-icon"], link[rel="icon"]')?.href || '';
@@ -185,6 +187,7 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
     function relock() { localStorage.removeItem(ENTRY_KEY); document.body.classList.remove('speech-parent'); location.reload(); }
 
     function init() {
+        style();
         if (root.SuiteAccounts) root.SuiteAccounts.only = only;
         const entry = read();
         if (!entry) lock();
