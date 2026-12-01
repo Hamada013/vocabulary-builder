@@ -74,3 +74,7 @@
 /* 2026-12-01: no visible scroll bars. */
 *{scrollbar-width:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
+/* 2026-12-01: the footer is on the home screen only; the road map has its own home button. */
+.road-home{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:#fff;color:#0369a1;box-shadow:0 4px 14px #0f2a3a1a;order:2}
+.road-home svg{width:26px;height:26px}
+.road-body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
