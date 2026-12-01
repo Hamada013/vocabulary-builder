@@ -154,3 +154,7 @@ html.suite-parent a[href$="report.html"], body.speech-parent a[href$="report.htm
 
 /* 2026-12-01: the old activities menu (three lines) is gone from every page. */
 [data-suite-menu]{display:none!important}
+
+/* 2026-12-01: no visible scroll bars (scrolling still works by touch, wheel and keyboard). */
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none;width:0;height:0}
