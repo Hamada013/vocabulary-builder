@@ -76,7 +76,7 @@
     <path d="M500 40v130M410 105h180" ${ink}/>
     <path d="M392 30h216" stroke="#8a5c38" stroke-width="10" stroke-linecap="round"/>
     <path d="M398 36q-10 80 22 150h-34q-16-80-10-150z" fill="#f48fb1" ${ink}/><path d="M602 36q10 80-22 150h34q16-80 10-150z" fill="#f48fb1" ${ink}/>
-    <rect x="90" y="90" width="120" height="90" rx="8" fill="#fff8e1" stroke="#c8874b" stroke-width="10"/><path d="M104 165l34-40 26 26 16-16 18 30z" fill="#9ad574"/><circle cx="182" cy="116" r="11" fill="#ffd54f"/>
+    <rect x="236" y="90" width="120" height="90" rx="8" fill="#fff8e1" stroke="#c8874b" stroke-width="10"/><path d="M250 165l34-40 26 26 16-16 18 30z" fill="#9ad574"/><circle cx="328" cy="116" r="11" fill="#ffd54f"/>
     <rect y="420" width="1000" height="180" fill="#e6c9a0"/>${Array.from({ length: 4 }, (_, i) => `<path d="M0 ${462 + i * 40}h1000" stroke="#d4b285" stroke-width="3"/>`).join('')}
     ${Array.from({ length: 12 }, (_, i) => `<path d="M${(i * 89 + (i % 2) * 44) % 1000} ${420 + (i % 4) * 42}v42" stroke="#d4b285" stroke-width="3"/>`).join('')}
     <rect y="410" width="1000" height="14" fill="#fff" stroke="#e2c69d" stroke-width="3"/>
@@ -239,7 +239,9 @@
             const world = document.createElement('div'); world.className = 'where-scene'; world.dataset.scene = scene.id;
             world.style.aspectRatio = tall ? '1 / 1' : '5 / 3'; world.style.width = `${Math.floor(Math.min(box.width, box.height * ratio))}px`;
             world.style.setProperty('--card', `${cardWidth}%`);
-            world.insertAdjacentHTML('beforeend', `<svg class="where-background" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">${scene.background}</svg>`);
+            // Tall screens (2026-12-01): the background keeps its true shape and is trimmed at the sides instead of
+            // being stretched; objects already have their true shape there, so the card spots do not move.
+            world.insertAdjacentHTML('beforeend', `<svg class="where-background" viewBox="0 0 1000 600" preserveAspectRatio="${tall ? 'xMidYMid slice' : 'none'}" aria-hidden="true">${scene.background}</svg>`);
             for (const object of scene.objects) {
                 const holder = document.createElement('div'); holder.className = 'where-object'; holder.setAttribute('aria-hidden', 'true');
                 Object.assign(holder.style, { left: object.x + '%', top: object.y + '%', width: object.w + '%', height: object.h + '%', zIndex: object.z });
