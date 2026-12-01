@@ -23,10 +23,12 @@
         fish: ['#fb923c', '#f472b6', '#38bdf8', '#facc15', '#4ade80']
     };
 
+    // 2026-12-01: the therapist's logo sits in the middle of the circle (the app's own logo image).
+    const logoSrc = () => document.querySelector('.game-brand img, header img[src*="logo"], img[src*="logo"]')?.getAttribute('src') || 'images/logo.webp';
     function ringButton(label = 'نكمل') {
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'ring-go'; button.setAttribute('aria-label', label); button.title = label;
-        button.innerHTML = '<span class="ring-go-ring r1" aria-hidden="true"></span><span class="ring-go-ring r2" aria-hidden="true"></span><span class="ring-go-ring r3" aria-hidden="true"></span><span class="ring-go-ring r4" aria-hidden="true"></span><span class="ring-go-core" aria-hidden="true"></span>';
+        button.innerHTML = `<span class="ring-go-ring r1" aria-hidden="true"></span><span class="ring-go-ring r2" aria-hidden="true"></span><span class="ring-go-ring r3" aria-hidden="true"></span><span class="ring-go-ring r4" aria-hidden="true"></span><span class="ring-go-core" aria-hidden="true"><img alt="" src="${logoSrc()}"></span>`;
         return button;
     }
 
@@ -37,9 +39,10 @@
     }
     // Keep things away from the circle in the middle so it stays easy to find.
     function spot() {
-        for (let tries = 0; tries < 20; tries++) {
+        for (let tries = 0; tries < 40; tries++) {
             const x = random(4, 92), y = random(6, 90);
-            if (Math.hypot(x - 50, (y - 50) * 1.2) > 22) return { x, y };
+            // Measured in screen pixels (2026-12-01): the logo circle plus a flower's size stays clear.
+            if (Math.hypot((x - 50) / 100 * innerWidth, (y - 50) / 100 * innerHeight) > Math.min(innerWidth, innerHeight) * 0.23 + 70) return { x, y };
         }
         return { x: random(4, 20), y: random(6, 90) };
     }

@@ -68,7 +68,8 @@
         return clinicId && births[clinicId] ? births[clinicId] : null;
     }
     function ageYears() { const b = birth(); if (!b) return null; const ms = Date.now() - Date.parse(b); return Number.isFinite(ms) && ms > 0 ? ms / (365.25 * 864e5) : null; }
-    const gamesForAge = (games, age) => age == null || age >= 5 ? games : games.slice(0, age < 3 ? 2 : 3);
+    // No birth date yet: the short, easy day (2 games). (2026-12-01)
+    const gamesForAge = (games, age) => age == null ? games.slice(0, 2) : age >= 5 ? games : games.slice(0, age < 3 ? 2 : 3);
 
     // ---- Stations: the plan's goals (or the ready plan for the level), in goal order ----
     function goalValue(id, estimates, saved) {
@@ -191,7 +192,7 @@
             node.innerHTML = `<span class="road-dot">${day.future ? ICON.lock : dayIcon(day, list)}${day.done ? `<i class="road-check">${ICON.check}</i>` : ''}</span><span class="road-label">${escape(dayTitle(day))}${day.done ? `<small>${new Intl.DateTimeFormat('ar', { day: 'numeric', month: 'short' }).format(new Date(day.done))}</small>` : day.now ? '<small>نحن هنا</small>' : ''}</span>`;
             node.setAttribute('aria-label', `${dayTitle(day)}${day.done ? '، تم' : day.now ? '، اليوم' : '، لاحقاً'}`);
             if (day.future) node.disabled = true;
-            else node.onclick = () => day.now ? show('today') : openDone(day, list);
+            else node.onclick = () => day.now ? start(map, next) : openDone(day, list);
             host.append(node);
         });
         $('#road-empty').hidden = !!days.length;
@@ -207,57 +208,29 @@
             ${day.wrong?.length ? `<p class="road-note">${day.type === 'review' ? 'هالكلمات رجعت على الطريق:' : 'احتجنا مساعدة بـ'} ${day.wrong.map(key => escape(byKey.get(key)?.name)).join('، ')}</p>` : '<p class="road-note good">كل الكلمات تمام</p>'}`;
         sheet.showModal();
     }
-    function renderToday(map, list, next) {
-        const host = $('#today-card'), age = ageYears(), size = SIZE[P.level()] || 2;
-        if (!next || !next.keys?.length) { host.innerHTML = `<p class="today-empty">${therapist() ? 'اختر أهداف الخطة أو مستوى الطفل لتبدأ الطريق.' : 'المعالج يجهّز الطريق. ارجعوا قريباً.'}</p>`; return; }
-        const station = stationOf(list, next.station), minutes = Math.max(4, next.games.length * (size + 1));
-        const lead = next.type === 'review' ? 'يوم المراجعة: اختباران قصيران لكل كلمات الأيام الماضية.'
-            : next.type === 'repeat' ? 'نعيد الكلمات اللي صعبت بالمراجعة.' : station ? stationName(station) : '';
-        host.style.setProperty('--c', dayColor(next, list));
-        host.innerHTML = `<div class="today-head"><span class="today-icon">${dayIcon(next, list)}</span><div><h2>${escape(dayTitle(next))}</h2><p>${escape(lead)}</p></div></div>
-            <div class="road-cards">${cards(next.keys)}</div>
-            <ol class="today-games">${gamesList(next.games)}</ol>
-            <p class="today-meta"><span>${size} ${size === 2 ? 'بطاقتان' : 'بطاقات'} بكل لعبة</span><span>حوالي ${minutes} دقائق</span>${age != null ? `<span>العمر: ${Math.floor(age)} ${Math.floor(age) <= 2 ? 'سنة' : 'سنوات'}</span>` : therapist() ? '<span class="today-warn">أضف تاريخ الميلاد في صفحة التقارير</span>' : ''}</p>
-            <button type="button" class="today-start" data-start>${ICON.play}${next.planId ? 'نكمل' : 'يلا نبدأ'}</button>`;
-        host.querySelector('[data-start]').onclick = () => start(map, next);
-        renderWeek();
-    }
-    // The last 7 days: a dot for every day with practice (therapist or parents).
-    function renderWeek() {
-        const host = $('#today-week'), sessions = P.active()?.sessions || [];
-        const byDay = new Map(); for (const session of sessions) { const d = String(session.date || session.started || '').slice(0, 10); if (d) byDay.set(d, (byDay.get(d) || 0) + 1); }
-        const names = new Intl.DateTimeFormat('ar', { weekday: 'short' });
-        host.innerHTML = Array.from({ length: 7 }, (_, i) => { const date = new Date(Date.now() - (6 - i) * 864e5), d = date.toISOString().slice(0, 10), count = byDay.get(d) || 0;
-            return `<li class="${count ? 'on' : ''}${d === today() ? ' is-today' : ''}"><span>${names.format(date)}</span><i>${count ? ICON.check : ''}</i></li>`; }).join('');
-    }
     function start(map, next) {
         const plan = P.active()?.plan;
         if (next.planId && plan?.id === next.planId) { location.href = P.planURL(); return; }
-        const made = P.startPlan(next.keys, next.games, P.level(), { only: next.type === 'review', back: 'roadmap.html#today' });
+        const made = P.startPlan(next.keys, next.games, P.level(), { only: next.type === 'review', back: 'roadmap.html' });
         if (!made) return;
         const day = { ...next, planId: made.id, started: new Date().toISOString() }; delete day.now;
         if (map.list.at(-1) && !map.list.at(-1).done) map.list[map.list.length - 1] = day; else map.list.push(day);
         P.saveRoadmap(map); location.href = P.planURL();
     }
 
-    function show(view) {
-        for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-pressed', String(button.dataset.view === view));
-        $('#view-map').hidden = view !== 'map'; $('#view-today').hidden = view !== 'today';
-        document.body.dataset.view = view;
-        if (location.hash !== (view === 'today' ? '#today' : '')) history.replaceState(null, '', view === 'today' ? '#today' : location.pathname);
-    }
     function render() {
-        if (!P.active()) { $('#today-card').innerHTML = '<p class="today-empty">اختر الطفل أولاً.</p>'; return; }
+        if (!P.active()) { $('#road-empty').textContent = 'اختر الطفل أولاً.'; $('#road-empty').hidden = false; return; }
         const map = load(), list = stations(), next = nextDay(map, list);
         const child = P.active(); $('#road-child').textContent = child.name;
         const chip = root.SuiteAccounts?.avatarFor?.(child); if (chip) $('#road-avatar').replaceChildren(chip);
-        renderMap(map, list, next); renderToday(map, list, next);
+        renderMap(map, list, next);
+        // «اليوم» starts the day at once (2026-12-01: no info card in between).
+        if (location.hash === '#today' && next?.keys?.length) { history.replaceState(null, '', location.pathname); start(map, next); }
     }
     function init() {
-        for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => show(button.dataset.view);
         $('#road-sheet').addEventListener('click', event => { if (event.target.matches('#road-sheet, [data-close]')) $('#road-sheet').close(); });
-        show(location.hash === '#today' ? 'today' : 'map'); render();
-        root.addEventListener('hashchange', () => show(location.hash === '#today' ? 'today' : 'map'));
+        render();
+        root.addEventListener('hashchange', () => { if (location.hash === '#today') render(); });
         root.addEventListener('voc-therapist-change', render);
     }
     root.VocRoadMap = { TRACK, stations, nextDay, wordsFor, gamesForAge };

@@ -26,3 +26,5 @@ html.suite-footer-on [data-suite-moved]{display:none!important}
 .suite-card a:first-of-type{color:#1d9b57}
 .suite-card svg{width:22px;height:22px}
 .suite-card a:focus-visible{outline:3px solid #0284c7;outline-offset:2px}
+/* كلمة (2026-12-01): the footer belongs to the home screen; the workplace hides it. */
+body:has(#home-view.hidden) .suite-footer{display:none}

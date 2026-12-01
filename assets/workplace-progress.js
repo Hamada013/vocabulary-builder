@@ -82,9 +82,22 @@ document.addEventListener('DOMContentLoaded', () => {
     // The level comes from the child's account (P.level()).
     const modal = document.createElement('dialog'); modal.id = 'automation-dialog'; modal.className = 'voc-dialog'; modal.setAttribute('aria-labelledby', 'automation-title');
     const iconButton = (attributes, icon, label) => `<button type="button" class="voc-choice voc-icon" ${attributes} aria-label="${label}" title="${label}"><i class="fas fa-${icon}" aria-hidden="true"></i><span class="voc-icon-label" aria-hidden="true">${label}</span></button>`;
-    modal.innerHTML = `<h2 id="automation-title">نكمل بالألعاب؟</h2><p class="plan-level" data-plan-level></p><div class="voc-choices" id="plan-games" role="group" aria-label="الألعاب التالية">${iconButton('data-fixed="where" aria-disabled="true" aria-pressed="true"', 'hand-pointer', 'وين؟')}${iconButton('data-mode="matching" aria-pressed="true"', 'puzzle-piece', 'المطابقة')}${iconButton('data-mode="memory" aria-pressed="true"', 'clone', 'الذاكرة')}${iconButton('data-mode="test" aria-pressed="true"', 'headphones', 'استمع واختر')}${iconButton('data-mode="rapid" aria-pressed="true"', 'bolt', 'البطاقات السريعة')}</div><footer class="suite-text-actions"><button type="button" id="start-plan">يلا نلعب</button><button type="button" id="dismiss-plan">عودة للتدريب</button></footer>`;
+    // 2026-12-01: the route as an ordered list: number, drawn icon, name, and a switch (وين؟ always plays first).
+    const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const ROUTE = [
+        ['where', 'وين؟', 'نلاقي الصورة بالمشهد', '#0284c7', svg('<path d="M9 11V5a2 2 0 0 1 4 0v5m0 0V9a2 2 0 0 1 4 0v3a8 8 0 0 1-8 8h-.5a6 6 0 0 1-5-2.7L3 15a2 2 0 0 1 3.3-2.3L9 15"/>')],
+        ['matching', 'المطابقة', 'صورة مع مثيلتها', '#0d9488', svg('<path d="M9 3H4v6h1a3 3 0 1 1 0 6H4v6h6v-1a3 3 0 1 1 6 0v1h5v-6h-1a3 3 0 1 1 0-6h1V3h-6v1a3 3 0 1 1-6 0Z"/>')],
+        ['memory', 'الذاكرة', 'نتذكّر مكان الصور', '#7c3aed', svg('<rect x="3" y="6" width="13" height="15" rx="2"/><path d="M8 6V3h13v15h-5"/>')],
+        ['test', 'اختبار الفهم', 'نسمع الكلمة ونختار', '#ea580c', svg('<path d="M4 14v-3a8 8 0 0 1 16 0v3M4 12H3v7h4v-7zm16 0h1v7h-4v-7z"/>')],
+        ['rapid', 'اختبار التسمية', 'نشوف الصورة ونسمّيها', '#db2777', svg('<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>')]
+    ];
+    modal.innerHTML = `<header class="route-head"><h2 id="automation-title">نكمل بالألعاب؟</h2><span class="route-level" data-plan-level></span></header>
+        <ol class="route-list" id="plan-games" aria-label="الألعاب بالترتيب">${ROUTE.map(([mode, name, hint, color, icon], index) => `<li style="--c:${color}"><span class="route-num" aria-hidden="true">${index + 1}</span><span class="route-icon">${icon}</span><span class="route-name"><b>${name}</b><small>${hint}</small></span>${mode === 'where'
+            ? '<span class="route-always" data-fixed="where">دائماً</span>'
+            : `<button type="button" class="route-switch" role="switch" data-mode="${mode}" aria-pressed="true" aria-checked="true" aria-label="${name}"><i></i></button>`}</li>`).join('')}</ol>
+        <footer class="route-actions"><button type="button" id="start-plan">${svg('<path d="M8 5.5v13l10.5-6.5z"/>')}يلا نلعب</button><button type="button" id="dismiss-plan">عودة للتدريب</button></footer>`;
     document.body.append(modal);
-    modal.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))));
+    modal.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => { const on = button.getAttribute('aria-pressed') !== 'true'; button.setAttribute('aria-pressed', String(on)); button.setAttribute('aria-checked', String(on)); button.closest('li').classList.toggle('off', !on); }));
     modal.querySelector('#dismiss-plan').onclick = () => { modal.close(); app.switchView('workplace'); save(); };
     modal.addEventListener('cancel', () => { app.switchView('workplace'); save(); });
     modal.querySelector('#start-plan').onclick = () => {
@@ -92,8 +105,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (P.startPlan([...new Set([...worked, ...keys()])], modes) && P.storageOK()) { worked = []; save(); location.href = P.planURL(); }
     };
     function showGamesBox() {
-        modal.querySelector('[data-plan-level]').textContent = `المستوى: ${P.LEVEL_NAMES[P.level()]} · يتغيّر من حساب الطفل`;
-        modal.querySelectorAll('[data-mode]').forEach(button => button.setAttribute('aria-pressed', 'true'));
+        modal.querySelector('[data-plan-level]').textContent = `المستوى: ${P.LEVEL_NAMES[P.level()]}`;
+        modal.querySelectorAll('[data-mode]').forEach(button => { button.setAttribute('aria-pressed', 'true'); button.setAttribute('aria-checked', 'true'); button.closest('li').classList.remove('off'); });
         modal.showModal();
     }
 

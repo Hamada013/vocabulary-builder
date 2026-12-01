@@ -29,20 +29,11 @@
 <body class="road-body">
     <header class="road-top">
         <div class="road-who"><span id="road-avatar" class="road-avatar" aria-hidden="true"></span><div><small>طريق</small><strong id="road-child">…</strong></div></div>
-        <div class="road-tabs" role="group" aria-label="العرض">
-            <button type="button" data-view="map" aria-pressed="true">الخريطة</button>
-            <button type="button" data-view="today" aria-pressed="false">تدريب اليوم</button>
-        </div>
     </header>
     <main class="road-main">
         <section id="view-map" aria-label="خريطة الطريق">
             <div id="road-path" class="road-path"></div>
             <p id="road-empty" class="today-empty" hidden>الطريق فاضي.</p>
-        </section>
-        <section id="view-today" aria-label="تدريب اليوم" hidden>
-            <article id="today-card" class="today-card"></article>
-            <h2 class="today-week-title">آخر ٧ أيام</h2>
-            <ol id="today-week" class="today-week"></ol>
         </section>
     </main>
     <dialog id="road-sheet" class="road-sheet" dir="rtl"><div class="road-sheet-body"></div><button type="button" class="road-sheet-close" data-close>تم</button></dialog>
