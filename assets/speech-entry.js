@@ -11,6 +11,9 @@
  *   After it, the app shows the start screen with «انتهت مدة حساب الطفل» until the therapist renews it; the new date
  *   reaches the device the next time it is online.
  * - A personal link from the reports page («مشاركة مع الأهل») fills in the name and number and signs in by itself.
+ * - «عيادتي» (the therapist's clinic app, 2026-12-21): the therapist picks a child there once; in therapist mode every
+ *   app then opens on that child (shared storage on this site, or #hub=<name>&at=<time>&apps=<ids> on the app's address
+ *   when the app runs on its own). The child must be turned on for the app; a later switch inside the app still works.
  * - This keeps parents to their own child and strangers away from children's data; it is not a security system
  *   (the code is public and there is no server of our own). */
 ((root) => {
@@ -115,7 +118,31 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
     // While locked, any other window the app opens (e.g. «حسابات الأطفال» on first start) is closed again.
     function closeOthers() { document.querySelectorAll('dialog[open]').forEach(other => { if (other !== screen) other.close(); }); }
     new MutationObserver(() => { if (screen?.isConnected) closeOthers(); }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
-    function unlock() { screen?.close(); screen?.remove(); screen = null; }
+    function unlock() { screen?.close(); screen?.remove(); screen = null; if (read()?.mode === 'therapist') followHub(); }
+
+    // ---- «عيادتي»: open the child the therapist chose there ----
+    const HUB_KEY = 'speech-hub-child-v1';
+    function hubChoice() {
+        const own = new URLSearchParams(location.hash.slice(1));
+        if (own.get('hub')) {
+            const choice = { name: own.get('hub').slice(0, 60), at: Number(own.get('at')) || Date.now(), apps: own.has('apps') ? own.get('apps').split(',').filter(Boolean) : null };
+            try { localStorage.setItem(HUB_KEY, JSON.stringify(choice)); } catch {}
+            history.replaceState(null, '', location.pathname + location.search);
+        }
+        try { const choice = JSON.parse(localStorage.getItem(HUB_KEY)); return choice?.name ? choice : null; } catch { return null; }
+    }
+    function followHub() {
+        const choice = hubChoice(), P = progress(), seen = 'speech-hub-seen-' + HOME;
+        if (!choice || !P?.signIn) return;
+        let last = null; try { last = localStorage.getItem(seen); } catch {}
+        if (last === String(choice.at)) { sessionStorage.removeItem('speech-entry-reloaded'); return; }
+        try { localStorage.setItem(seen, String(choice.at)); } catch {}
+        if (choice.apps && !choice.apps.includes(HOME)) return;
+        if (normalizeName(P.active?.()?.name) === normalizeName(choice.name)) return;
+        P.signIn(choice.name);
+        // Reload once so every screen shows the child (same guard as the parents' sign-in).
+        if (!sessionStorage.getItem('speech-entry-reloaded')) { sessionStorage.setItem('speech-entry-reloaded', '1'); location.reload(); }
+    }
 
     const ENDED = 'انتهت مدة حساب الطفل. تواصل مع المعالج لإعادة التفعيل.';
     const expired = child => !!child?.until && Date.parse(child.until) < Date.now();
@@ -192,6 +219,7 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
         const entry = read();
         if (!entry) lock();
         else if (entry.mode === 'parent') open(false);
+        else if (entry.mode === 'therapist') followHub();
     }
     root.SpeechEntry = { lock, relock, read, refresh, validCode, checkDigit };
     if (typeof document === 'undefined') return;
