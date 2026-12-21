@@ -73,25 +73,29 @@ const session = (date, records, extra = {}) => ({ id: date + Math.random(), date
 const answer = (key, correct) => ({ key, correct, total: 1 });
 const days = ['2026-11-01', '2026-11-03', '2026-11-05', '2026-11-07'];
 let est = Goals.estimate({ sessions: [session(days[0], [answer('6_1', 1), answer('6_2', 0)])] });
-assert.equal(est['S1.1'].percent, 50);
+assert.equal(est['fruitveg.c2'].percent, 50, 'Fruit pictures from 2 count for the fruit and vegetables goal');
 est = Goals.estimate({ sessions: days.map((d, i) => session(d, [answer('6_1', 1), answer('6_2', i ? 1 : 0)])) });
-assert.equal(est['S1.1'].sessions, 4); assert.equal(est['S1.1'].percent, 94, 'Builds up session by session');
-assert.ok(est['S1.1'].achieved, 'Three sessions in a row at 80% or more');
+assert.equal(est['fruitveg.c2'].sessions, 4); assert.equal(est['fruitveg.c2'].percent, 94, 'Builds up session by session');
+assert.ok(est['fruitveg.c2'].achieved, 'Three sessions in a row at 80% or more');
 est = Goals.estimate({ sessions: [...days.slice(0, 3).map(d => session(d, [answer('6_1', 1)])), session(days[3], [answer('6_1', 0)])] });
-assert.ok(est['S1.1'].achieved, 'An achieved goal stays achieved'); assert.equal(est['S1.1'].percent, 50, 'but the estimate falls back');
+assert.ok(est['fruitveg.c2'].achieved, 'An achieved goal stays achieved'); assert.equal(est['fruitveg.c2'].percent, 50, 'but the estimate falls back');
 est = Goals.estimate({ sessions: [session(days[0], [answer('6_1', 1)]), session(days[1], [answer('6_1', 1)]), session(days[2], [answer('6_1', 0)]), session(days[3], [answer('6_1', 1)])] });
-assert.equal(est['S1.1'].achieved, null, 'The three sessions must be in a row');
-// Each goal only counts its own answers: verbs, colours, the naming time, matching first tries, practice is ignored.
+assert.equal(est['fruitveg.c2'].achieved, null, 'The three sessions must be in a row');
+// Each goal only counts its own words and picture count: verbs from 4, colours from 4, naming time, matching first tries; practice is ignored.
 est = Goals.estimate({ sessions: [
     session(days[0], [answer('2_3', 1), answer('32_1', 0)], { difficulty: 'moderate' }),
-    session(days[1], [answer('1_16', 1)], { domain: 'expressive', difficulty: 'easy' }),
+    session(days[1], [answer('1_9', 1)], { domain: 'expressive', difficulty: 'easy' }),
     session(days[2], [{ key: '6_1', correct: 0, total: 0, firstTry: 1 }, { key: '6_2', correct: 0, total: 0, firstTry: 0 }], { source: 'matching', domain: null, kind: 'practice', difficulty: null }),
     session(days[3], [answer('6_1', 1)], { kind: 'practice' })
 ] });
-assert.equal(est['S1.4'].percent, 100); assert.equal(est['S4.1'].percent, 0); assert.equal(est['S1.2'].percent, 50);
-assert.equal(est['S2.3'].percent, 100); assert.equal(est['S5.2'].percent, 100); assert.equal(est['S3.1'].percent, 50);
-assert.equal(est['S1.1'], undefined, 'Practice sessions do not count as tests');
-// Suggested goals: the next goal after an achieved one, not already in the plan.
-assert.deepEqual(Goals.suggest(['S1.1', 'S1.2'], ['S1.1']), ['S1.3']);
-assert.deepEqual(Goals.suggest(['S1.1'], []), [], 'Nothing is suggested before a goal is achieved');
+assert.equal(est['verbs.c4'].percent, 100); assert.equal(est['colors.c4'].percent, 0); assert.equal(est['verbs.c2'], undefined, 'Pictures from 4 do not count for the 2-picture goal');
+assert.equal(est['speed.6'].percent, 100); assert.equal(est['requests.help'].percent, 100); assert.equal(est['meaning.match'].percent, 50);
+assert.equal(est['fruitveg.c2'], undefined, 'Practice sessions do not count as tests');
+// Suggested goals: the next goal after an achieved one, not already in the plan; picture counts follow the level.
+assert.deepEqual(Goals.suggest(['S1.1', 'S1.2'], ['S1.1']), ['food.c6'], 'Old goal ids still work');
+assert.deepEqual(Goals.suggest(['food.c2'], ['food.c2'], 4, 'easy'), ['food.rep'], 'An easy child stays at 2 pictures');
+assert.deepEqual(Goals.suggest(['food.c2'], [], 4, 'easy'), [], 'Nothing is suggested before a goal is achieved');
+const foodEasy = ['food.c2', 'food.rep', 'food.cue', 'food.name'];
+assert.deepEqual(Goals.suggest(foodEasy, foodEasy, 4, 'easy'), ['animals.c2'], 'A finished word group opens the next one');
+assert.deepEqual(Goals.migrate([{ id: 'S1.1' }, { id: 'food.c2' }, { id: 'S4.1' }]).goals.map(goal => goal.id), ['food.c2', 'colors.c2']);
 console.log('PASS «وين؟» scenes, account levels and names, route order, retired rounds skipped, goal estimates and suggestions.');

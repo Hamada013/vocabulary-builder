@@ -36,21 +36,15 @@
         test: ['اختبار الفهم', svg('<path d="M4 14v-3a8 8 0 0 1 16 0v3M4 12H3v7h4v-7zm16 0h1v7h-4v-7z"/>')],
         rapid: ['اختبار التسمية', svg('<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>')]
     };
-    // Friendly titles parents see for each long-term goal (no goal wording, no percentages).
-    const FRIENDLY = { L1: 'نفهم الكلمات', L2: 'نقول الكلمات', L3: 'نطابق ونجمع', L4: 'ألوان وأشكال وأماكن', L5: 'نطلب ونحكي', L6: 'كلماتنا كل يوم' };
-    const COLORS = { L1: '#0ea5e9', L2: '#f97316', L3: '#22c55e', L4: '#a855f7', L5: '#ec4899', L6: '#14b8a6' };
-    // Which words and games each short-term goal practises. 'chain' = the word sets in order (word-levels.js).
-    const TRACK = {
-        'S1.1': ['chain', ['where', 'matching', 'test']], 'S1.2': ['chain', ['where', 'matching', 'test']], 'S1.3': ['chain', ['where', 'matching', 'test']],
-        'S1.4': [[2], ['where', 'test', 'matching']], 'S1.5': ['new', ['where', 'test', 'matching']],
-        'S2.1': ['chain', ['where', 'memory', 'rapid']], 'S2.2': ['chain', ['where', 'memory', 'rapid']], 'S2.3': ['chain', ['where', 'memory', 'rapid']],
-        'S2.4': ['chain', ['where', 'memory', 'rapid']], 'S2.5': [[2], ['where', 'memory', 'rapid']],
-        'S3.1': ['chain', ['where', 'matching', 'memory']], 'S3.2': [[5, 15], ['where', 'matching', 'memory']], 'S3.3': [[6, 10, 15], ['where', 'matching', 'memory']],
-        'S3.4': [[6, 22], ['where', 'matching', 'rapid']], 'S3.5': [[11, 24], ['where', 'test', 'rapid']],
-        'S4.1': [[32], ['where', 'test', 'rapid']], 'S4.2': [[38], ['where', 'test', 'rapid']], 'S4.3': [[40], ['where', 'test', 'rapid']],
-        'S4.4': [[14, 33], ['where', 'test', 'rapid']], 'S4.5': [[12], ['where', 'test', 'rapid']],
-        'S5.1': [[5, 10], ['where', 'test', 'rapid']], 'S5.2': [['1_2', '1_9', '1_16', '1_18'], ['where', 'memory', 'rapid']], 'S5.3': ['chain', ['where', 'test', 'rapid']]
-    };
+    // Parents see the long-term goal's short title (a word group such as «الحيوانات»), never goal text or percentages.
+    const FRIENDLY = { meaning: 'نطابق ونجمع', speed: 'نقول بسرعة', requests: 'نطلب ونحكي', carryover: 'كلماتنا كل يوم', opposites: 'الصفات وعكسها', position: 'فوق وتحت وجوا' };
+    const PALETTE = ['#0ea5e9', '#f97316', '#22c55e', '#a855f7', '#ec4899', '#14b8a6', '#6366f1', '#ef4444'];
+    const COLORS = Object.fromEntries(G.GOALS.map((goal, i) => [goal.id, PALETTE[i % PALETTE.length]]));
+    const ICON_OF = { meaning: 'L3', opposites: 'L4', position: 'L4', colors: 'L4', shapes: 'L4', numbers: 'L4', requests: 'L5' };
+    for (const goal of G.GOALS) ICON[goal.id] = ICON[ICON_OF[goal.id] || (goal.id === 'speed' || goal.id === 'carryover' ? 'L2' : 'L1')];
+    // Which words and games each short-term goal practises (from the goal bank: pool and games).
+    // 'chain' = the word sets in order (word-levels.js); an object = word group { cats, add, drop }.
+    const TRACK = Object.fromEntries(G.GOALS.flatMap(goal => goal.short.filter(item => item.pool && item.games).map(item => [item.id, [item.pool, item.games, item.count || null]])));
     const normalize = text => String(text).normalize('NFKC').replace(/[ً-ٰٟـ\s]/g, '').replace(/[أإآ]/g, 'ا');
     const items = BANK.categories.flatMap(category => category.items), byKey = new Map(items.map(item => [item.key, item]));
     const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -83,6 +77,7 @@
         try { root.PlanAuto?.run(); } catch (error) { console.error(error); } // achieved goals bring the next ones (assets/plan-auto.js)
         const saved = P.intervention(), level = P.level();
         let ids = (saved?.goals || []).map(goal => goal.id);
+        ids = ids.map(id => G.LEGACY?.[id] || id);
         if (!ids.some(id => TRACK[id])) ids = G.PLANS.find(plan => plan.id === LEVEL_TO_PLAN[level])?.goals || [];
         const order = G.GOALS.flatMap(goal => goal.short.map(item => item.id));
         let estimates = {}; try { estimates = G.estimate(P.active()) || {}; } catch {}
@@ -111,8 +106,8 @@
             const seen = new Set((P.active()?.sessions || []).flatMap(session => (session.records || []).map(record => parseInt(record.key, 10))));
             const fresh = BANK.categories.find(category => !seen.has(category.id) && category.items.length >= size) || BANK.categories[0];
             pool = fresh.items;
-        } else if (typeof source[0] === 'string') pool = source.map(key => byKey.get(key)).filter(Boolean);
-        else pool = BANK.categories.filter(category => source.includes(category.id)).flatMap(category => category.items);
+        } else pool = [...BANK.categories.filter(category => source.cats.includes(category.id)).flatMap(category => category.items), ...source.add.map(key => byKey.get(key)).filter(Boolean)]
+            .filter(item => !source.drop.includes(item.key));
         pool = distinct(pool); if (!pool.length) return [];
         const start = (plays * size) % pool.length, out = [];
         for (let i = 0; out.length < Math.min(size, pool.length); i++) out.push(pool[(start + i) % pool.length].key);
@@ -132,7 +127,7 @@
                 const wrong = new Set();
                 for (const evidence of lesson.evidence || []) for (const record of evidence.records) if (!record.correct) wrong.add(record.key);
                 day.wrong = [...wrong].filter(key => day.keys.includes(key));
-                if (day.type !== 'review' && day.station) map.plays[day.station] = (map.plays[day.station] || 0) + 1;
+                if (day.type !== 'review') for (const id of day.stations || (day.station ? [day.station] : [])) map.plays[id] = (map.plays[id] || 0) + 1;
             } else if (plan?.id !== day.planId) { delete day.planId; changed = true; }
         }
         if (changed) P.saveRoadmap(map);
@@ -141,7 +136,9 @@
     function nextDay(map, list) {
         const last = map.list.at(-1);
         if (last && !last.done) return last;
-        const size = SIZE[P.level()] || 2, station = currentStation(list), age = ageYears();
+        const station = currentStation(list), age = ageYears();
+        // A goal that names its picture count («من بين 4 صور») uses that count; otherwise the account level does.
+        const size = (station && TRACK[station.id]?.[2]) || SIZE[P.level()] || 2;
         const n = map.list.filter(day => day.type !== 'review').length + 1;
         // Missed words from the last review come back first.
         if (last?.type === 'review' && last.wrong?.length) {
@@ -152,7 +149,7 @@
         if (sinceReview.filter(day => day.type === 'learn').length >= REVIEW_EVERY)
             return { type: 'review', n: null, station: station?.id || null, keys: [...new Set(sinceReview.flatMap(day => day.keys))], games: ['test', 'rapid'] };
         if (!station) return null;
-        return { type: 'learn', n, station: station.id, keys: wordsFor(station, map, size), games: gamesForAge(TRACK[station.id][1], age) };
+        return { type: 'learn', n, station: station.id, size, keys: wordsFor(station, map, size), games: gamesForAge(TRACK[station.id][1], age) };
     }
 
     // ---- Drawing ----
@@ -225,7 +222,8 @@
     function start(map, next) {
         const plan = P.active()?.plan;
         if (next.planId && plan?.id === next.planId) { location.href = P.planURL(); return; }
-        const made = P.startPlan(next.keys, next.games, P.level(), { only: next.type === 'review', back: 'roadmap.html' });
+        const LEVEL_OF = { 2: 'easy', 4: 'moderate', 6: 'advanced' };
+        const made = P.startPlan(next.keys, next.games, LEVEL_OF[next.size] || P.level(), { only: next.type === 'review', back: 'roadmap.html' });
         if (!made) return;
         const day = { ...next, planId: made.id, started: new Date().toISOString() }; delete day.now;
         if (map.list.at(-1) && !map.list.at(-1).done) map.list[map.list.length - 1] = day; else map.list.push(day);
@@ -242,11 +240,12 @@
         if (location.hash === '#today' && next?.keys?.length) { history.replaceState(null, '', location.pathname); start(map, next); }
     }
     function init() {
+        if (!$('#road-path')) return; // the home page loads this file for «أهداف اليوم» (assets/today-goals.js)
         $('#road-sheet').addEventListener('click', event => { if (event.target.matches('#road-sheet, [data-close]')) $('#road-sheet').close(); });
         render();
         root.addEventListener('hashchange', () => { if (location.hash === '#today') render(); });
         root.addEventListener('voc-therapist-change', render);
     }
-    root.VocRoadMap = { TRACK, stations, nextDay, wordsFor, gamesForAge };
+    root.VocRoadMap = { TRACK, SIZE, stations, nextDay, wordsFor, gamesForAge, start: (...args) => start(...args), load, currentStation, cards, GAME, COLORS };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(globalThis);

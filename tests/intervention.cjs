@@ -22,7 +22,7 @@ assert.equal(p.therapist(), true); assert.equal(p.wordLevelUnlocked(level), true
 assert.equal(p.wordLevelCompleted(level), false, 'Unlocking never marks a level completed');
 session.clear(); assert.equal(p.wordLevelUnlocked(level), false, 'Levels lock again when therapist mode ends');
 assert.ok(G.PLANS.length >= 3 && G.PLANS.every(ready => ready.title && ready.goals.length && ready.goals.every(id => G.short(id))), 'Ready-made plans use real goals');
-const plan = { childName: 'ليان', therapist: '', start: '2026-11-07', goals: [{ id: 'S1.1', rating: 80, history: [{ date: '2026-11-07T10:00:00Z', rating: 80 }], achieved: '2026-11-07T10:00:00Z' }] };
+const plan = { childName: 'ليان', therapist: '', start: '2026-11-07', goals: [{ id: 'food.c2', rating: 80, history: [{ date: '2026-11-07T10:00:00Z', rating: 80 }], achieved: '2026-11-07T10:00:00Z' }] };
 assert.equal(p.saveIntervention(plan), true);
 plan.goals[0].rating = 20; assert.equal(p.intervention().goals[0].rating, 80, 'Saved plans are copies');
 p.saveWorkspace({ slots: ['1_1'] });

@@ -14,10 +14,11 @@
     function run() {
         const G = root.InterventionGoals, P = G?.APP?.progress?.(), child = P?.active?.();
         if (!G || !P || !child) return { added: [] };
-        const saved = P.intervention() || {}, goals = Array.isArray(saved.goals) ? saved.goals.filter(goal => G.short(goal.id)) : [];
+        const saved = P.intervention() || {}, moved = G.migrate ? G.migrate(saved.goals) : { goals: saved.goals || [], changed: false }; // old goal ids → new ones
+        const goals = Array.isArray(moved.goals) ? moved.goals.filter(goal => G.short(goal.id)) : [];
         const level = P.level?.() || child.level || 'easy', plans = G.PLANS || [], added = [];
         const add = id => { if (G.short(id) && !goals.some(goal => goal.id === id)) { goals.push({ id, rating: null, history: [], added: today(), auto: true }); added.push(id); } };
-        let changed = false;
+        let changed = moved.changed;
         if (!goals.length) {
             if (G.APP.autoPlan === false) return { added };
             (plans[LEVEL_PLAN[level] ?? 0]?.goals || []).forEach(add);
@@ -27,7 +28,7 @@
         for (const goal of goals) if (!goal.achieved && est[goal.id]?.achieved) { goal.achieved = est[goal.id].achieved; changed = true; }
         const done = goal => !!goal.achieved || (goal.rating != null && goal.rating >= (G.ACHIEVED || 80));
         const ids = () => goals.map(goal => goal.id), achieved = () => goals.filter(done).map(goal => goal.id);
-        try { (G.suggest?.(ids(), achieved(), 12) || []).forEach(add); } catch { /* no suggestions */ }
+        try { (G.suggest?.(ids(), achieved(), 12, level) || []).forEach(add); } catch { /* no suggestions */ }
         if (goals.every(done)) {
             const from = Math.max(LEVEL_PLAN[level] ?? 0, ...plans.map((plan, i) => plan.goals.some(id => ids().includes(id)) ? i : -1));
             for (const plan of plans.slice(from + 1)) { const before = added.length; plan.goals.forEach(add); if (added.length > before) break; }
