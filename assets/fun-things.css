@@ -1,0 +1,20 @@
+/* Familiar things that make sounds (2026-12-21): shared with assets/fun-things.js */
+
+.fth{position:fixed;z-index:900;width:clamp(90px,16vmin,150px);height:clamp(90px,16vmin,150px);pointer-events:none}
+.fth img{width:100%;height:100%;object-fit:contain}
+.fth.walk,.fth.drive{bottom:8px;right:-160px;animation:fth-cross 3.2s linear both}.fth.walk img{animation:fth-bob .35s ease-in-out infinite alternate}.fth.drive img{animation:fth-bump .18s ease-in-out infinite alternate}
+.fth.fly{top:90px;right:-160px;animation:fth-cross 3s linear both}.fth.fly img{animation:fth-wave .6s ease-in-out infinite alternate}
+.fth.buzz{top:40%;right:-160px;animation:fth-cross 3.4s linear both}.fth.buzz img{animation:fth-zig .25s ease-in-out infinite alternate}
+.fth.hop,.fth.swing,.fth.shake,.fth.bounce{bottom:12px;left:50%;margin-left:-70px;animation:fth-inout 2.4s ease both}
+.fth.hop img{animation:fth-hop .5s ease-in-out 4}.fth.swing img{transform-origin:50% 0;animation:fth-swing .4s ease-in-out 5 alternate}.fth.shake img{animation:fth-shake .08s linear 20 alternate}.fth.bounce img{transform-origin:50% 100%;animation:fth-squash .3s ease-in-out 6 alternate}
+.fth.float{bottom:-160px;left:40%;animation:fth-up 3.5s ease-in both}.fth.float img{animation:fth-wave 1s ease-in-out infinite alternate}
+@keyframes fth-idle{from{transform:rotate(-3deg)}to{transform:rotate(3deg) translateY(-3%)}}
+@keyframes fth-cross{to{transform:translateX(calc(-100vw - 320px))}}
+@keyframes fth-bob{to{transform:translateY(-8%) rotate(-3deg)}}@keyframes fth-bump{to{transform:translateY(-3%)}}
+@keyframes fth-wave{from{transform:translateY(-10%) rotate(-6deg)}to{transform:translateY(10%) rotate(6deg)}}
+@keyframes fth-zig{from{transform:translate(0,-18%)}to{transform:translate(0,18%)}}
+@keyframes fth-inout{from{opacity:0;transform:translateY(40%)}15%{opacity:1;transform:none}85%{opacity:1;transform:none}to{opacity:0;transform:translateY(40%)}}
+@keyframes fth-hop{50%{transform:translateY(-30%) scale(.95,1.05)}}
+@keyframes fth-swing{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}@keyframes fth-shake{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+@keyframes fth-squash{to{transform:scale(1.1,.85)}}@keyframes fth-up{to{transform:translateY(calc(-100vh - 320px))}}
+@keyframes fth-crossR{to{transform:translateX(calc(100vw + 320px))}}

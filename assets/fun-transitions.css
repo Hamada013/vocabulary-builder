@@ -1,0 +1,15 @@
+/* Party transitions between activities (2026-12-21): shared with assets/fun-transitions.js; copy both unchanged. */
+.ft-layer{position:fixed;inset:0;z-index:950;overflow:hidden;pointer-events:auto;contain:strict}
+.ft-i{position:absolute;display:block;will-change:transform,opacity}
+.ft-i>.fun-svg,.ft-i>img{width:100%;height:100%;display:block}
+.ft-veil{inset:0}
+.ft-mid{left:50%;top:50%}
+.ft-big{width:min(40vmin,260px);height:min(40vmin,260px)}
+.ft-ring{border-radius:50%;background:#fff;padding:4vmin;box-sizing:border-box}
+.ft-disc{width:170vmax;height:170vmax;border-radius:50%}
+.ft-ground{left:0;right:0;bottom:0;height:12vh;border-radius:50% 50% 0 0/24% 24% 0 0}
+.ft-walker{width:min(22vmin,170px);height:min(22vmin,170px)}
+.ft-cur{top:0;bottom:0;width:51%;box-shadow:inset 0 -2vmin 0 rgba(0,0,0,.12)}
+.ft-drop{width:.7vmin;height:4vmin;border-radius:1vmin;background:#3fa7e0}
+.ft-wave{width:100%;height:40%}
+.ft-surf{top:6%;width:min(24vmin,180px);height:min(24vmin,180px)}

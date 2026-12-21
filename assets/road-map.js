@@ -80,6 +80,7 @@
         return { percent, achieved };
     }
     function stations() {
+        try { root.PlanAuto?.run(); } catch (error) { console.error(error); } // achieved goals bring the next ones (assets/plan-auto.js)
         const saved = P.intervention(), level = P.level();
         let ids = (saved?.goals || []).map(goal => goal.id);
         if (!ids.some(id => TRACK[id])) ids = G.PLANS.find(plan => plan.id === LEVEL_TO_PLAN[level])?.goals || [];
@@ -228,7 +229,7 @@
         if (!made) return;
         const day = { ...next, planId: made.id, started: new Date().toISOString() }; delete day.now;
         if (map.list.at(-1) && !map.list.at(-1).done) map.list[map.list.length - 1] = day; else map.list.push(day);
-        P.saveRoadmap(map); location.href = P.planURL();
+        P.saveRoadmap(map); root.FunVisit?.next(); location.href = P.planURL();
     }
 
     function render() {

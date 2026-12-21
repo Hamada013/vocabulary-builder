@@ -35,9 +35,10 @@
         }
     };
 
+    // area: where the clinic board files the long-term goal (language, pragmatics = using words to request and comment).
     const GOALS = [
         {
-            id: 'L1', title: 'فهم الكلمات',
+            id: 'L1', area: 'language', title: 'فهم الكلمات',
             text: 'يفهم الطفل الكلمة التي يسمعها ويشير إلى صورتها.',
             sources: ['asha-sld', 'steele-mills-2011'],
             short: [
@@ -49,7 +50,7 @@
             ]
         },
         {
-            id: 'L2', title: 'قول الكلمات',
+            id: 'L2', area: 'language', title: 'قول الكلمات',
             text: 'يسمّي الطفل الصورة بالكلمة.',
             sources: ['asha-lle', 'steele-mills-2011', 'ebbels-2012'],
             short: [
@@ -61,7 +62,7 @@
             ]
         },
         {
-            id: 'L3', title: 'الفئات والمعنى',
+            id: 'L3', area: 'language', title: 'الفئات والمعنى',
             text: 'يجمع الطفل الكلمات في فئات ويعرف معناها.',
             sources: ['asha-sld', 'steele-mills-2011', 'ebbels-2012'],
             short: [
@@ -73,7 +74,7 @@
             ]
         },
         {
-            id: 'L4', title: 'المفاهيم',
+            id: 'L4', area: 'language', title: 'المفاهيم',
             text: 'يعرف الطفل الألوان والأشكال والأرقام والصفات والأماكن.',
             sources: ['asha-sld'],
             short: [
@@ -85,7 +86,7 @@
             ]
         },
         {
-            id: 'L5', title: 'التواصل اليومي',
+            id: 'L5', area: 'pragmatics', title: 'التواصل اليومي',
             text: 'يستعمل الطفل الكلمات ليطلب ويعلّق.',
             sources: ['asha-aac', 'asha-lle'],
             short: [
@@ -95,7 +96,7 @@
             ]
         },
         {
-            id: 'L6', title: 'الاستعمال اليومي',
+            id: 'L6', area: 'language', title: 'الاستعمال اليومي',
             text: 'يستعمل الطفل كلماته الجديدة خارج الجلسة ولا ينساها.',
             sources: ['asha-sld', 'steele-mills-2011', 'ebbels-2012'],
             short: [
