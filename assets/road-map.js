@@ -181,17 +181,19 @@
         let n = (next?.n || map.list.filter(day => day.type !== 'review').length + 1);
         if (next?.type === 'learn') learns++;
         for (let i = 0; i < 3; i++) {
-            if (next?.type === 'review' && i === 0) { future.push({ type: 'learn', n: n, station: next.station, future: true }); learns = 1; n++; continue; }
+            if (next?.type === 'review' && i === 0) { future.push({ type: 'learn', n, station: next.station, future: true }); learns = 1; continue; }
             if (learns >= REVIEW_EVERY) { future.push({ type: 'review', station: next?.station, future: true }); learns = 0; }
             else { n++; future.push({ type: 'learn', n, station: next?.station, future: true }); learns++; }
         }
         const days = [...map.list.filter(day => day.done), ...(next ? [{ ...next, now: true }] : []), ...future];
         let lastStation = null;
+        // Only the days around today pop in, so a long road is never blank while it opens (2026-12-24).
+        const nowAt = Math.max(0, days.findIndex(day => day.now)), near = i => Math.abs(i - nowAt) <= 3 ? Math.max(0, i - nowAt + 3) : -1;
         days.forEach((day, index) => {
             if (day.station && day.station !== lastStation && day.type === 'learn') {
                 const station = stationOf(list, day.station);
                 if (station) {
-                    const sign = document.createElement('div'); sign.className = 'road-sign'; sign.style.setProperty('--c', COLORS[station.long]);
+                    const sign = document.createElement('div'); sign.className = 'road-sign'; sign.style.setProperty('--c', COLORS[station.long]); sign.classList.add('still');
                     sign.innerHTML = `<span class="road-sign-icon">${ICON[station.long]}</span><span><strong>${escape(stationName(station))}</strong>${therapist() && station.percent != null ? `<small dir="ltr">${station.percent}%</small>` : ''}</span>${station.achieved ? `<i class="road-star">${ICON.star}</i>` : ''}`;
                     host.append(sign);
                 }
@@ -199,7 +201,7 @@
             }
             const node = document.createElement('button'); node.type = 'button';
             node.className = `road-day ${day.done ? 'done' : day.now ? 'now' : 'future'} side-${index % 2 ? 'b' : 'a'} type-${day.type}`;
-            node.style.setProperty('--c', dayColor(day, list)); node.style.setProperty('--i', index);
+            node.style.setProperty('--c', dayColor(day, list)); node.style.setProperty('--i', near(index)); if (near(index) < 0) node.classList.add('still');
             node.innerHTML = `<span class="road-dot">${day.future ? ICON.lock : dayIcon(day, list)}${day.done ? `<i class="road-check">${ICON.check}</i>` : ''}</span><span class="road-label">${escape(dayTitle(day))}${day.done ? `<small>${new Intl.DateTimeFormat('ar', { day: 'numeric', month: 'short' }).format(new Date(day.done))}</small>` : day.now ? '<small>نحن هنا</small>' : ''}</span>`;
             node.setAttribute('aria-label', `${dayTitle(day)}${day.done ? '، تم' : day.now ? '، اليوم' : '، لاحقاً'}`);
             if (day.future) node.disabled = true;
@@ -207,7 +209,7 @@
             host.append(node);
         });
         $('#road-empty').hidden = !!days.length;
-        requestAnimationFrame(() => document.querySelector('.road-parents') ? scrollTo(0, 0) : host.querySelector('.road-day.now')?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }));
+        if (document.querySelector('.road-parents')) scrollTo(0, 0); else host.querySelector('.road-day.now')?.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
     function cards(keys) {
         return keys.map(key => byKey.get(key)).filter(Boolean).map(item => `<figure class="road-card"><img src="${escape(item.image)}" alt="" loading="lazy"><figcaption>${escape(item.name)}</figcaption></figure>`).join('');
@@ -227,17 +229,17 @@
         if (!made) return;
         const day = { ...next, planId: made.id, started: new Date().toISOString() }; delete day.now;
         if (map.list.at(-1) && !map.list.at(-1).done) map.list[map.list.length - 1] = day; else map.list.push(day);
-        P.saveRoadmap(map); root.FunVisit?.next(); location.href = P.planURL();
+        P.saveRoadmap(map); location.href = P.planURL();
     }
 
     function render() {
         if (!P.active()) { $('#road-empty').textContent = 'اختر الطفل أولاً.'; $('#road-empty').hidden = false; return; }
         const map = load(), list = stations(), next = nextDay(map, list);
+        // «اليوم» starts the day at once (2026-12-01), without flashing the map first.
+        if (location.hash === '#today' && next?.keys?.length) { history.replaceState(null, '', location.pathname); start(map, next); return; }
         const child = P.active(); $('#road-child').textContent = child.name;
         const chip = root.SuiteAccounts?.avatarFor?.(child); if (chip) $('#road-avatar').replaceChildren(chip);
         renderMap(map, list, next);
-        // «اليوم» starts the day at once (2026-12-01: no info card in between).
-        if (location.hash === '#today' && next?.keys?.length) { history.replaceState(null, '', location.pathname); start(map, next); }
     }
     function init() {
         if (!$('#road-path')) return; // the home page loads this file for «أهداف اليوم» (assets/today-goals.js)

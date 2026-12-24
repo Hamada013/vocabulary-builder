@@ -291,7 +291,7 @@
             const t = ++ticket;
             if (!only) { await demo(byKey.get(trials[0]), t); if (!alive(t)) return; }
             // The 1-2-3 countdown follows the demonstration.
-            if (root.VocCountdown && !await root.VocCountdown.start()) { if (alive(t)) needTap(next); return; }
+            if (!only && root.VocCountdown && !await root.VocCountdown.start()) { if (alive(t)) needTap(next); return; }
             if (alive(t)) next();
         }
         // Demonstration: the scene appears, «وين …» plays, and a hand moves to the right card and taps it.
@@ -392,7 +392,11 @@
             plan = { id: P.active().plan.id, position: P.active().plan.position };
             document.body.classList.add('automatic-plan');
             // Browsers only allow sound after a touch on this page; one big button, then play.
-            const go = () => void start(pool, round.settings?.level);
+            // 2026-12-24: the day's words are met first, card by card, then together; then the session starts by itself.
+            const go = async () => {
+                if (plan.position === 0 && root.VocWordIntro && !await root.VocWordIntro.show(pool)) { P.cancelPlan(); location.replace(P.active()?.roadmap ? 'roadmap.html' : 'index.html'); return; }
+                void start(pool, round.settings?.level);
+            };
             // Between two route games the child gets a short play break; its circle is also the tap sound needs.
             if (root.VocInterlude && (plan.position > 0 || !navigator.userActivation?.hasBeenActive)) root.VocInterlude.show(() => { V.unlock(); go(); });
             else if (navigator.userActivation?.hasBeenActive) go(); else needTap(go);

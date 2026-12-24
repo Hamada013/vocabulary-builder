@@ -1,20 +1,16 @@
-/* Familiar things that make sounds (2026-12-21): shared with assets/fun-things.js */
-
-.fth{position:fixed;z-index:900;width:clamp(90px,16vmin,150px);height:clamp(90px,16vmin,150px);pointer-events:none}
-.fth img{width:100%;height:100%;object-fit:contain}
-.fth.walk,.fth.drive{bottom:8px;right:-160px;animation:fth-cross 3.2s linear both}.fth.walk img{animation:fth-bob .35s ease-in-out infinite alternate}.fth.drive img{animation:fth-bump .18s ease-in-out infinite alternate}
-.fth.fly{top:90px;right:-160px;animation:fth-cross 3s linear both}.fth.fly img{animation:fth-wave .6s ease-in-out infinite alternate}
-.fth.buzz{top:40%;right:-160px;animation:fth-cross 3.4s linear both}.fth.buzz img{animation:fth-zig .25s ease-in-out infinite alternate}
-.fth.hop,.fth.swing,.fth.shake,.fth.bounce{bottom:12px;left:50%;margin-left:-70px;animation:fth-inout 2.4s ease both}
-.fth.hop img{animation:fth-hop .5s ease-in-out 4}.fth.swing img{transform-origin:50% 0;animation:fth-swing .4s ease-in-out 5 alternate}.fth.shake img{animation:fth-shake .08s linear 20 alternate}.fth.bounce img{transform-origin:50% 100%;animation:fth-squash .3s ease-in-out 6 alternate}
-.fth.float{bottom:-160px;left:40%;animation:fth-up 3.5s ease-in both}.fth.float img{animation:fth-wave 1s ease-in-out infinite alternate}
-@keyframes fth-idle{from{transform:rotate(-3deg)}to{transform:rotate(3deg) translateY(-3%)}}
-@keyframes fth-cross{to{transform:translateX(calc(-100vw - 320px))}}
-@keyframes fth-bob{to{transform:translateY(-8%) rotate(-3deg)}}@keyframes fth-bump{to{transform:translateY(-3%)}}
-@keyframes fth-wave{from{transform:translateY(-10%) rotate(-6deg)}to{transform:translateY(10%) rotate(6deg)}}
-@keyframes fth-zig{from{transform:translate(0,-18%)}to{transform:translate(0,18%)}}
-@keyframes fth-inout{from{opacity:0;transform:translateY(40%)}15%{opacity:1;transform:none}85%{opacity:1;transform:none}to{opacity:0;transform:translateY(40%)}}
-@keyframes fth-hop{50%{transform:translateY(-30%) scale(.95,1.05)}}
-@keyframes fth-swing{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}@keyframes fth-shake{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
-@keyframes fth-squash{to{transform:scale(1.1,.85)}}@keyframes fth-up{to{transform:translateY(calc(-100vh - 320px))}}
-@keyframes fth-crossR{to{transform:translateX(calc(100vw + 320px))}}
+/* Familiar living things (2026-12-24): shared with assets/fun-things.js */
+.fa{position:relative;pointer-events:none}
+.fa-body{position:absolute;inset:0;transform-origin:50% var(--base,50%);will-change:transform}
+.fa-body canvas{position:absolute;left:-25%;top:-25%;width:150%;height:150%;display:block}
+.fa-flat{width:100%;height:100%;object-fit:contain}
+.fa-shadow{position:absolute;left:50%;top:var(--base);width:74%;height:8%;border-radius:50%;background:radial-gradient(closest-side,#0f2a3a47,#0f2a3a24 60%,transparent)}
+.fa-water{position:absolute;left:-12%;right:-12%;top:calc(var(--base) - 9%);height:17%;border-radius:50%;background:radial-gradient(closest-side at 50% 45%,#7fd0ee,#3fa7e0e6 72%,#3fa7e000);animation:fa-ripple 1.3s ease-in-out infinite alternate}
+.fa-light{position:absolute;width:9%;height:6%;border-radius:50%;translate:-50% -50%;box-shadow:0 0 14px 7px currentColor;animation:fa-blink 1s ease-in-out infinite}
+.fa-smoke{position:absolute;width:11%;height:11%;margin:-6% 0 0 -5%;border-radius:50%;background:#fff;border:1.5px solid #cbd9e3;box-sizing:border-box;animation:fa-puff 1.25s ease-out both}
+/* Visitors stand on the bottom edge (or fly higher up); script moves them with transform. */
+.fth{position:fixed;z-index:900;left:0;bottom:6px}
+.fth.walk,.fth.drive,.fth.hop,.fth.peek{margin-bottom:calc(var(--drop,0px))}
+.fth.fly{bottom:auto;top:12vh}.fth.hover{bottom:auto;top:34vh}
+@keyframes fa-ripple{to{transform:scale(1.05,.86)}}
+@keyframes fa-blink{0%,100%{opacity:.08}50%{opacity:.75}}
+@keyframes fa-puff{from{opacity:0;transform:scale(.4)}25%{opacity:.95}to{opacity:0;transform:translate(var(--away,0),-60px) scale(1.7)}}

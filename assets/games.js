@@ -293,23 +293,24 @@
         automaticToolbar.hidden=$('#play-view').hidden;
         all('[data-child-profile]').forEach(button => { button.disabled = false; });
     }
-    function begin(pool = null, review = false, round = null) {
+    function begin(pool = null, review = false, round = null, follows = false) {
         clearWork();
         if (!round && activePlan) stopPlan();
         try { session = M.createSession(mode, pool || items.filter(item => selected.has(item.key)), round?.settings || settings(), bank.version); }
         catch (error) { alert(error.message); return; }
         session.sessionId = `${mode}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        session.review = review;
+        session.review = review; if (follows) session.follows = true;
         if (activePlan) { session.planId = activePlan.id; session.planPosition = activePlan.position; }
         $('#game-alert').hidden = true;
         // Later rounds of the automatic plan skip the demonstration: earlier rounds already played every word.
-        if (['memory','test','rapid'].includes(mode) && !(activePlan && activePlan.position > 0)) session.guide = { index: 0, done: false };
+        // Memory (2026-12-24): every board introduces its pairs one by one before the cards turn over.
+        if (mode === 'memory' || (['test','rapid'].includes(mode) && !(activePlan && activePlan.position > 0))) session.guide = { index: 0, done: false };
         selectionPreferences(); save(); void launch();
     }
     async function launch() {
         clearWork(); phase = 'countdown'; show('play');
         // The plan moves straight from one game to the next; the 1-2-3 plays only at its start or after a pause.
-        const continuing = activePlan && activePlan.position > 0 && !session.launched;
+        const continuing = (activePlan && activePlan.position > 0 || session.follows) && !session.launched;
         session.launched = true;
         if (!continuing && !await window.VocCountdown.start()) {
             phase = 'paused'; save(); show('pause'); $('#pause-description').textContent = 'اضغط المتابعة عندما تكون مستعداً.'; return;
@@ -338,6 +339,7 @@
         for (const button of all('#game-board > button, #active-match > button')) {
             button.disabled = !active || button.classList.contains('matched') || (mode === 'test' && heardKey !== session.order[session.position]);
         }
+        if (eye) eye.disabled = !active || helpUsed();
         for (const button of all('[data-grade]')) button.disabled = !active || !gradeReady || session.autoPlay;
         $('#play-word').disabled = !lastKey || !ready || !['active', 'feedback', 'guiding'].includes(phase) || (['matching', 'test'].includes(mode) && phase === 'feedback') || session.autoPlay || (phase === 'guiding' && guideBusy);
         const guideReplay = preview.querySelector('[data-guide-replay]');
@@ -363,7 +365,7 @@
         clearWork();
         if (session.position >= session.order.length) { finish(false); return; }
         phase = 'loading'; gradeReady = false; heardKey = null;
-        const ticket = generation;
+        const ticket = generation; peeking = false;
         show('play'); updateStats();
         $('#play-title').textContent = session.autoPlay ? 'استمع وشاهد البطاقات.' : meta.description;
         $('#game-board').className = `game-board${mode === 'memory' ? ' memory-board' : ''}`;
@@ -600,6 +602,22 @@
         });
     }
     let peeking = false;
+    // Helper (2026-12-24): once in a game the child may see all the cards again for a moment.
+    const helpKey = 'voc-memory-help', eye = mode === 'memory' ? document.createElement('button') : null;
+    const helpUsed = () => { try { return !!session && (session.helped || (!!session.planId && sessionStorage.getItem(helpKey) === session.planId)); } catch { return !!session?.helped; } };
+    if (eye) {
+        eye.type = 'button'; eye.id = 'memory-help'; eye.className = 'game-button icon-button memory-help'; eye.title = 'شوف البطاقات مرة كمان'; eye.setAttribute('aria-label', eye.title);
+        eye.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+        actions.append(eye);
+        eye.onclick = async () => {
+            if (phase !== 'active' || !ready || helpUsed()) return;
+            const ticket = generation; session.helped = true; try { if (session.planId) sessionStorage.setItem(helpKey, session.planId); } catch { /* private mode */ }
+            session.open = []; stopAudio(); peeking = true; phase = 'guiding'; save(); updateMemory(); feedback('شوف الصور وتذكّر مكانها');
+            await new Promise(resolve => later(resolve, Math.min(6000, 2000 + session.order.length * 500))); if (ticket !== generation) return;
+            await memoryTurn(ticket); if (ticket !== generation) return;
+            peeking = false; phase = 'active'; updateMemory(); feedback(meta.description);
+        };
+    }
     async function memoryPeek(ticket) {
         peeking = true; phase = 'guiding'; updateMemory();
         all('#game-board > button').forEach(button => { button.disabled = true; button.classList.add('memory-peek'); });
@@ -735,13 +753,13 @@
         // 2026-12-01: after any game (route or alone) the missed cards come back at once in a short repeat round of
         // the same game. It is practice only: the first result above is the one that counts.
         const repeatMissed = !partial && !session.review && session.missed.length > 0 && session.pool.length >= meta.minimum;
-        if (session.review && session.thenGo && !partial) { location.replace(session.thenGo); return; }
+        if (session.review && session.thenGo && !partial) { goOn(session.thenGo); return; }
         if (activePlan && !partial) {
             if (!session.review && domain) P.record(domain, session.records.filter(record => record.result !== 'viewed').map(record => ({ key: record.key, correct: mode === 'rapid' ? record.result === 'mastered' : record.result === 'correct' && record.attempts === 1 })), difficulty);
             P.advancePlan(activePlan.id, activePlan.position, domain ? { domain, records: session.records.filter(record => !['viewed', 'skip'].includes(record.result)).map(record => ({ key: record.key, correct: mode === 'rapid' ? record.result === 'mastered' : record.result === 'correct' && record.attempts === 1 })) } : null);
             show('play'); $('#game-board').replaceChildren(); $('#active-match').replaceChildren();
             if (repeatMissed) { const next = P.planURL(); activePlan = null; startRepeat(next); return; }
-            location.replace(P.planURL()); return;
+            goOn(P.planURL()); return;
         }
         $('#results-title').textContent = partial ? 'نتيجة الجلسة الحالية' : session.review ? 'أحسنت! انتهت المراجعة' : 'أحسنت! انتهت الجلسة';
         $('#results-description').textContent = `${session.position} / ${session.order.length} ${mode === 'memory' ? 'أزواج' : 'كلمات'} · ${session.review ? 'جلسة مراجعة' : 'تدريب'}${partial ? ' · غير مكتملة' : ''}`;
@@ -763,6 +781,14 @@
         if (activePlan && partial) stopPlan();
         if (repeatMissed) { startRepeat(null); return; }
         show('results'); $('#results-title').focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    // The next round of the same game starts at once on this page: no break between them (2026-12-24).
+    function goOn(url) {
+        const round = P.currentRound(), pool = round?.mode === mode ? round.keys.map(key => byKey.get(key)) : null;
+        if (!pool || pool.some(item => !item)) { location.replace(url); return; }
+        const plan = P.active().plan; activePlan = { id: plan.id, position: plan.position };
+        document.body.classList.add('automatic-plan'); selected = new Set(round.keys); begin(pool, false, round);
     }
 
     if (mode === 'rapid') { $('#level-field').hidden = true; $('#duration-field').hidden = false; $('#show-labels').checked = false; }
@@ -824,7 +850,7 @@
         note.className = 'repeat-note'; note.setAttribute('role', 'status');
         note.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg><strong>نعيد الصور مرة كمان</strong><span>بس الصور اللي صعبت علينا</span>';
         document.body.append(note);
-        later(() => { note.remove(); begin(keys.map(key => byKey.get(key)), true); if (session) { session.thenGo = thenGo; save(); } }, 1800);
+        later(() => { note.remove(); begin(keys.map(key => byKey.get(key)), true, null, true); if (session) { session.thenGo = thenGo; save(); } }, 1800);
     }
     $('#next-round').addEventListener('click', () => { session.between = false; void renderCurrent(); });
     $('#reload-media').addEventListener('click', () => { void renderCurrent(); });

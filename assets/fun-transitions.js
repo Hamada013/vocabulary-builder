@@ -1,5 +1,5 @@
 /* Party transitions between activities (2026-12-21). Shared: copy this file and fun-transitions.css unchanged into
- * any app that already has assets/fun.js (the drawn friends from جملة). One is picked at random, never the same twice
+ * any app that has assets/fun-things.js (the living pictures; assets/fun.js is optional). One is picked at random, never the same twice
  * in a row. The screen is covered first, the next screen is drawn underneath (swap), then the party clears.
  * No yellow (balloons, stars and confetti use red, blue, green, purple, pink, teal). Sounds are made in the browser.
  * Reduced motion: swap at once, no party.
@@ -12,7 +12,11 @@
     const HUE = [0, 200, 125, 265, 320]; // the red balloon turned blue, green, purple, pink
     const calm = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const rnd = (a, b) => a + Math.random() * (b - a), pick = l => l[Math.floor(Math.random() * l.length)];
-    const ART = n => root.SenbFun?.ART?.[n] || '';
+    // Friends are living pictures (assets/fun-things.js); without it, the drawn friends of assets/fun.js, if the app has them.
+    const ART = n => root.SenbFun?.ART?.[n] || SHAPE[n]?.() || '<span></span>';
+    let cast = [];
+    const friend = (host, key, size, go = 1, dir = -1) => { const a = root.FunThings?.actor?.(key, size); if (!a) { host.innerHTML = ART({ duck: 'bird', bee: 'butterfly', owl: 'bird' }[key] || (['cat', 'dog', 'frog'].includes(key) ? key : 'dog')); return null; } a.set({ go, dir }); host.replaceChildren(a.el); cast.push(a); return a; };
+    const vmin = v => Math.min(innerWidth, innerHeight) * v / 100;
 
     // ---- sounds ----
     let A = null;
@@ -47,7 +51,14 @@
     const veil = (L, dur, color = pick(TINT)) => go(el(L, 'ft-veil', '', `background:${color}`), [{ opacity: 0 }, { opacity: 1, offset: .16 }, { opacity: 1, offset: .82 }, { opacity: 0 }], { duration: dur });
     const STAR = c => `<svg viewBox="0 0 24 24" class="fun-svg"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="${c}" stroke="#4a3528" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
     const WAVE = c => `<svg viewBox="0 0 400 100" preserveAspectRatio="none" class="fun-svg"><path d="M0 30c50-30 100 30 150 0s100 30 150 0 75-15 100 0v70H0z" fill="${c}"/></svg>`;
-    const FRIENDS = ['cat', 'dog', 'frog', 'bird'];
+    const FRIENDS = ['cat', 'dog', 'frog', 'sheep'];
+    // Plain shapes for apps without assets/fun.js.
+    const SHAPE = {
+        balloon: () => '<svg viewBox="0 0 24 24" class="fun-svg"><path d="M12 2c4 0 6.5 3 6.5 6.7 0 4-3.4 7.3-6.5 7.8-3.100-.5-6.500-3.800-6.500-7.800C5.500 5 8 2 12 2z" fill="#f2555a" stroke="#4a3528" stroke-width=".8"/><path d="M8.300 6.500q.8-2 2.500-2.300" stroke="#fff" stroke-width="1.300" fill="none" stroke-linecap="round"/><path d="M11 17.800h2l-1-1.500zM12 17.800q1.500 2-.2 5" stroke="#4a3528" stroke-width=".7" fill="none"/></svg>',
+        bubble: () => '<svg viewBox="0 0 24 24" class="fun-svg"><circle cx="12" cy="12" r="10.500" fill="#8fd3f4" fill-opacity=".45" stroke="#3fa7e0" stroke-width=".8"/><path d="M5.500 9.500a7 7 0 0 1 4-4" stroke="#fff" stroke-width="1.800" fill="none" stroke-linecap="round"/></svg>',
+        cloud: () => '<svg viewBox="0 0 24 24" class="fun-svg"><path d="M6.500 18a4.500 4.500 0 0 1-.5-9 6 6 0 0 1 11.500-.5A4.800 4.800 0 0 1 17.500 18z" fill="#fff" stroke="#9fc6dd" stroke-width=".9"/></svg>',
+        flower: () => `<svg viewBox="0 0 24 24" class="fun-svg"><path d="M12 12v11.500" stroke="#57bb5b" stroke-width="1.600" stroke-linecap="round"/>${[0, 72, 144, 216, 288].map(a => `<ellipse cx="12" cy="5.200" rx="2.700" ry="3.600" fill="#ff8fb3" stroke="#4a3528" stroke-width=".5" transform="rotate(${a} 12 9.500)"/>`).join('')}<circle cx="12" cy="9.500" r="2.400" fill="#fff" stroke="#4a3528" stroke-width=".5"/></svg>`
+    };
     const rtl = () => document.documentElement.dir !== 'ltr', from = () => rtl() ? 1 : -1; // things come in from the reading side
 
     // Each one: build the party in layer L, return its length (ms). The swap happens at 480 ms, when the veil is full.
@@ -60,9 +71,8 @@
         },
         parade(L) {
             veil(L, 2700); const g = el(L, 'ft-ground', '', 'background:#57bb5b'); go(g, [{ transform: 'translateY(100%)' }, { transform: 'none', offset: .15 }, { transform: 'none', offset: .85 }, { transform: 'translateY(100%)' }], { duration: 2700 });
-            FRIENDS.forEach((n, i) => { const f = el(L, 'ft-walker', ART(n), `bottom:9vh;${rtl() ? 'right' : 'left'}:-20vmin`);
-                go(f, [{ transform: 'translateX(0)' }, { transform: `translateX(${-from() * 140}vw)` }], { duration: 2500, delay: i * 180, easing: 'linear' });
-                go(f.firstElementChild, [{ transform: 'translateY(0) rotate(-4deg)' }, { transform: 'translateY(-14%) rotate(4deg)' }], { duration: 260, iterations: 10, direction: 'alternate' }); });
+            pick([['horse', 'cow', 'sheep', 'chicken'], ['donkey', 'goat', 'rooster', 'sheep'], ['cow', 'goat', 'chicken', 'horse']]).forEach((n, i) => { const s = Math.min(vmin(26), 200), f = el(L, 'ft-walker', '', `bottom:8vh;width:${s}px;height:${s}px;${rtl() ? 'right' : 'left'}:-${s * 1.2}px`); friend(f, n, s, 1, rtl() ? -1 : 1);
+                go(f, [{ transform: 'translateX(0)' }, { transform: `translateX(${-from() * 140}vw)` }], { duration: 2300, delay: i * 260, easing: 'linear' }); });
             S.fanfare(.2); return 2700;
         },
         bubbles(L) {
@@ -76,7 +86,7 @@
             for (let i = 0; i < 44; i++) { const a = rnd(0, Math.PI * 2), r = rnd(25, 62), c = pick(PAL), k = i % 3, s = rnd(2.4, 4.6);
                 const p = el(L, 'ft-mid', k === 2 ? STAR(c) : '', `width:${s * (k === 2 ? 1.8 : 1)}vmin;height:${s * (k === 1 ? .55 : k === 2 ? 1.8 : 1)}vmin;${k === 2 ? '' : `background:${c};border-radius:${k ? '2px' : '50%'}`}`);
                 go(p, [{ transform: 'translate(-50%,-50%) scale(.2)' }, { transform: `translate(calc(-50% + ${Math.cos(a) * r}vmin),calc(-50% + ${Math.sin(a) * r}vmin)) rotate(${rnd(180, 720)}deg)`, offset: .45 }, { transform: `translate(calc(-50% + ${Math.cos(a) * r * 1.1}vmin),calc(-50% + ${Math.sin(a) * r + 40}vmin)) rotate(${rnd(720, 1080)}deg)`, opacity: 0 }], { duration: 2000, easing: 'cubic-bezier(.15,.7,.3,1)' }); }
-            const f = el(L, 'ft-mid ft-big', ART(pick(FRIENDS)));
+            const f = el(L, 'ft-mid ft-big'); friend(f, pick(FRIENDS), Math.min(vmin(40), 260));
             go(f, [{ transform: 'translate(-50%,-50%) scale(0)' }, { transform: 'translate(-50%,-62%) scale(1.05)', offset: .25 }, { transform: 'translate(-50%,-50%) scale(1)', offset: .4 }, { transform: 'translate(-50%,-58%)', offset: .6 }, { transform: 'translate(-50%,-50%)', offset: .8 }, { transform: 'translate(-50%,-50%) scale(0)' }], { duration: 2200 });
             S.fanfare(); S.pops(.1, 3); return 2200;
         },
@@ -85,15 +95,14 @@
             const a = el(L, 'ft-cur', '', `${cloth};left:0`), b = el(L, 'ft-cur', '', `${cloth};right:0`);
             const k = s => [{ transform: `translateX(${s * 100}%)` }, { transform: 'none', offset: .2 }, { transform: 'none', offset: .78 }, { transform: `translateX(${s * 100}%)` }];
             go(a, k(-1), { duration: 2500 }); go(b, k(1), { duration: 2500 });
-            const f = el(L, 'ft-mid ft-big', ART(pick(FRIENDS)));
+            const f = el(L, 'ft-mid ft-big'); friend(f, pick(FRIENDS), Math.min(vmin(40), 260));
             go(f, [{ transform: 'translate(-50%,60%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,60%) scale(.6)', opacity: 0, offset: .2 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,-44%) rotate(8deg)', offset: .5 }, { transform: 'translate(-50%,-50%)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-50%)', opacity: 0 }], { duration: 2500 });
             S.roll(); S.bells(.9); return 2500;
         },
         butterflies(L) {
             veil(L, 2500, '#f1ebfc');
-            for (let i = 0; i < 12; i++) { const s = rnd(10, 16), y = rnd(10, 85); const b = el(L, '', ART('butterfly'), `top:${y}%;${rtl() ? 'right' : 'left'}:-18vmin;width:${s}vmin;height:${s}vmin;filter:hue-rotate(${pick([0, 60, 160, 300])}deg)`);
-                go(b, [{ transform: 'translate(0,0)' }, { transform: `translate(${-from() * 60}vw,${rnd(-20, 20)}vh)`, offset: .5 }, { transform: `translate(${-from() * 130}vw,${rnd(-30, 30)}vh)` }], { duration: rnd(2000, 2400), delay: rnd(0, 300), easing: 'linear' });
-                go(b.firstElementChild, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(.35)' }], { duration: 160, iterations: 16, direction: 'alternate' }); }
+            for (let i = 0; i < 5; i++) { const s = vmin(rnd(16, 24)), y = 8 + i * 16, b = el(L, '', '', `top:${y}%;${rtl() ? 'right' : 'left'}:-${s * 1.3}px;width:${s}px;height:${s}px`); friend(b, i % 2 ? 'heli' : 'plane', s, 1, rtl() ? -1 : 1);
+                go(b, [{ transform: 'translate(0,0)' }, { transform: `translate(${-from() * 38}vw,-7vh)`, offset: .3 }, { transform: `translate(${-from() * 78}vw,6vh)`, offset: .62 }, { transform: `translate(${-from() * 135}vw,-4vh)` }], { duration: rnd(1800, 2150), delay: i * 90 }); }
             S.twinkle(); S.twinkle(1); return 2500;
         },
         rain(L) {
@@ -112,15 +121,14 @@
         },
         flock(L) {
             veil(L, 2300);
-            [[0, 0], [1, -1], [1, 1], [2, -2], [2, 2], [3, -3], [3, 3]].forEach(([k, j]) => { const b = el(L, '', ART('bird'), `top:${40 + j * 9}%;${rtl() ? 'right' : 'left'}:${-16 - k * 9}vmin;width:13vmin;height:13vmin;${rtl() ? '' : 'scale:-1 1'}`);
-                go(b, [{ transform: 'translateX(0)' }, { transform: `translateX(${-from() * 150}vw)` }], { duration: 2200, easing: 'linear' });
-                go(b.firstElementChild, [{ transform: 'translateY(0) rotate(-6deg)' }, { transform: 'translateY(-12%) rotate(6deg)' }], { duration: 220, iterations: 10, direction: 'alternate' }); });
+            [[0, 0], [1, -1], [1, 1], [2, 0]].forEach(([k, j]) => { const s = vmin(24), b = el(L, '', '', `top:${36 + j * 22}%;${rtl() ? 'right' : 'left'}:-${s * (1.2 + k * .85)}px;width:${s}px;height:${s}px`); friend(b, 'owl', s, 1, rtl() ? -1 : 1);
+                go(b, [{ transform: 'translateX(0)' }, { transform: `translateX(calc(${-from() * 100}vw + ${-from() * s * 4.4}px))` }], { duration: 2250, easing: 'linear' }); });
             S.chirps(.1); S.chirps(1.1); return 2300;
         },
         circle(L) {
             const c = pick(PAL), d = el(L, 'ft-mid ft-disc', '', `background:${c}`);
             go(d, [{ transform: 'translate(-50%,-50%) scale(0)' }, { transform: 'translate(-50%,-50%) scale(1)', offset: .2 }, { transform: 'translate(-50%,-50%) scale(1)', offset: .75 }, { transform: 'translate(-50%,-50%) scale(0)' }], { duration: 2300, easing: 'cubic-bezier(.5,0,.3,1)' });
-            const f = el(L, 'ft-mid ft-big ft-ring', ART(pick(FRIENDS)));
+            const f = el(L, 'ft-mid ft-big ft-ring'), n = Math.min(vmin(40), 260); friend(f, pick(FRIENDS), n - 2 * vmin(4));
             go(f, [{ transform: 'translate(-50%,-50%) scale(0) rotate(-200deg)' }, { transform: 'translate(-50%,-50%) scale(0) rotate(-200deg)', offset: .15 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0)', offset: .35 }, { transform: 'translate(-50%,-50%) scale(1)', offset: .65 }, { transform: 'translate(-50%,-50%) scale(0) rotate(200deg)', offset: .78 }, { transform: 'translate(-50%,-50%) scale(0)' }], { duration: 2300 });
             S.whoosh(); S.boing(.45); S.whoosh(1.6); return 2300;
         },
@@ -135,7 +143,7 @@
             const cols = ['#3fa7e0', '#2fb5a8', '#a779e8'];
             cols.forEach((c, i) => { const w = el(L, 'ft-wave', WAVE(c), `top:${i * 33 - 4}%;${rtl() ? 'right' : 'left'}:0`);
                 go(w, [{ transform: `translateX(${from() * 110}%)` }, { transform: 'none', offset: .3 }, { transform: 'none', offset: .7 }, { transform: `translateX(${-from() * 110}%)` }], { duration: 2400, delay: i * 90 }); });
-            const f = el(L, 'ft-surf', ART('frog'), `${rtl() ? 'right' : 'left'}:0`);
+            const f = el(L, 'ft-surf', '', `${rtl() ? 'right' : 'left'}:0`); friend(f, 'duck', Math.min(vmin(24), 180), 1, rtl() ? -1 : 1);
             go(f, [{ transform: `translateX(${from() * 30}vw) rotate(-8deg)` }, { transform: `translateX(${-from() * 35}vw) rotate(8deg)`, offset: .5 }, { transform: `translateX(${-from() * 110}vw) rotate(-8deg)` }], { duration: 2400, easing: 'linear' });
             S.whoosh(); S.boing(.9); S.whoosh(1.5); return 2600;
         }
@@ -148,10 +156,13 @@
         root.SenbFun?.dismiss?.();
         name = T[name] ? name : pick(names.filter(n => n !== last)); last = name;
         const L = document.createElement('div'); L.className = 'ft-layer'; L.setAttribute('aria-hidden', 'true'); document.body.append(L);
-        const dur = T[name](L);
+        // A party that fails must never leave its sheet over the screen (2026-12-24).
+        let dur; cast = [];
+        try { dur = T[name](L); } catch (e) { console.error(e); cast.forEach(a => a.stop()); L.remove(); swap?.(); return Promise.resolve(); }
+        const friends = cast; cast = []; root.FunThings?.dismiss?.();
         busy = new Promise(done => {
             setTimeout(() => { try { swap?.(); } catch (e) { console.error(e); } }, 480);
-            setTimeout(() => { L.remove(); busy = null; done(); }, dur + 60);
+            setTimeout(() => { friends.forEach(a => a.stop()); L.remove(); busy = null; done(); }, dur + 60);
         });
         return busy;
     }

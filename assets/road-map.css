@@ -58,6 +58,7 @@
 
 @media (prefers-reduced-motion:no-preference){
  .road-sign,.road-day{animation:road-pop .45s cubic-bezier(.2,.9,.3,1.25) both;animation-delay:calc(var(--i,0) * 60ms)}
+ .road-sign.still,.road-day.still{animation:none}
  .road-day.now .road-dot::after{animation:road-pulse 1.6s ease-out infinite}
  .road-star svg{animation:road-star 2.4s ease-in-out infinite}
  .today-card{animation:road-pop .45s cubic-bezier(.2,.9,.3,1.2) both}

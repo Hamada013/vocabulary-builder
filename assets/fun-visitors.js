@@ -21,7 +21,7 @@
     // Things that walk along the bottom stay above a fixed footer bar (suite-footer).
     function lift() {
         const bar = [...document.querySelectorAll('footer, nav')].filter(el => shown(el) && getComputedStyle(el).position === 'fixed' && el.getBoundingClientRect().bottom >= innerHeight - 2).map(el => innerHeight - el.getBoundingClientRect().top).sort((a, b) => b - a)[0];
-        if (bar > 0) document.querySelectorAll('.fth.walk,.fth.drive,.fth.hop,.fth.swing,.fth.shake,.fth.bounce').forEach(el => { el.style.bottom = `${Math.round(bar + 8)}px`; });
+        if (bar > 0) document.querySelectorAll('.fth').forEach(el => { el.dataset.lift = Math.round(bar); });
     }
     let last = Date.now(), wait = 20000 + Math.random() * 15000, since = 0;
     setInterval(() => {
@@ -36,7 +36,9 @@
     addEventListener('pagehide', () => { if (/[?&]plan=1\b/.test(location.search)) next(); });
     function arrived() {
         let at = 0; try { at = Number(sessionStorage.getItem(KEY)) || 0; sessionStorage.removeItem(KEY); } catch { /* private mode */ }
-        if (Date.now() - at < 15000) setTimeout(() => root.FunTransitions?.play(), 150);
+        // One moment at a time: the play break between games is already a party, so nothing plays over it (2026-12-24).
+        const taken = () => [...document.querySelectorAll('.interlude,.plan-tap,.mini-tap,.word-intro,.voc-countdown,dialog[open]')].some(shown);
+        if (Date.now() - at < 15000) setTimeout(() => { if (!taken()) root.FunTransitions?.play(); }, 60);
     }
     if (document.readyState === 'complete') arrived(); else addEventListener('load', arrived, { once: true });
     root.FunVisit = { next, party: swap => (root.FunTransitions ? root.FunTransitions.play(swap) : Promise.resolve(swap?.())) };
