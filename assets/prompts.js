@@ -4,22 +4,41 @@
  * Arabic voice reads the same sentence; with no voice the prompt is skipped. */
 ((root) => {
     'use strict';
-    const TEXT = {
-        'praise-1': 'برافو!', 'praise-2': 'شاطر!', 'praise-3': 'شاطرة!', 'praise-4': 'ممتاز!', 'praise-5': 'يا سلام!', 'praise-6': 'عفارم عليك!',
-        'retry-1': 'لا، جرّب كمان مرة', 'retry-2': 'قرّبت! يلا كمان مرة', 'retry-3': 'ولا يهمّك، منجرّب سوا',
-        'ask-where': 'وين', 'ask-show': 'فرجيني', 'ask-what': 'شو هاد؟', 'ask-say': 'قول', 'ask-same': 'لاقي الصورة اللي متلها',
-        'ask-listen': 'اسمع منيح', 'ask-turn': 'دورك!',
-        'start-1': 'يلا نلعب!', 'start-2': 'يلا نبلّش', 'count-1': 'واحد', 'count-2': 'اتنين', 'count-3': 'تلاتة',
-        'done-1': 'خلصنا! برافو عليك', 'stars-10': 'عشر نجوم! يا سلام!', 'break-1': 'يلا نرتاح شوي', 'hello': 'مرحبا!'
+    // Fits a boy and a girl.
+    const BOTH = {
+        'praise-1': 'برافو!', 'praise-4': 'ممتاز!', 'praise-5': 'يا سلام!', 'praise-7': 'كتير حلو!', 'praise-8': 'صح!',
+        'retry-4': 'كمان مرة!', 'next-1': 'يلا نكمّل!', 'next-2': 'يلا نشوف الصورة اللي بعدها!',
+        'ask-where': 'وين', 'ask-show': 'فرجيني', 'ask-what': 'شو هاد؟', 'ask-same': 'لاقي الصورة اللي متلها!',
+        'start-1': 'يلا نلعب!', 'start-2': 'يلا نبلّش!', 'count-1': 'واحد!', 'count-2': 'تنين!', 'count-3': 'تلاتة!',
+        'stars-10': 'عشر نجوم! يا سلام!', 'break-1': 'يلا نرتاح شوي!', 'done-2': 'كتير منيح! خلصنا تمرين اليوم!', 'hello': 'مرحبا!'
     };
-    // Gender-neutral praise only; the app does not know whether the child is a boy or a girl.
-    const PRAISE = ['praise-1', 'praise-4', 'praise-5', 'praise-6'];
-    const RETRY = ['retry-1', 'retry-2'];
+    // [boy, girl]: sounds/prompts/<name>-boy.m4a and <name>-girl.m4a (2026-12-25).
+    const VOICED = {
+        'praise-2': ['شاطر!', 'شاطرة!'], 'praise-6': ['عفارم عليك!', 'عفارم عليكي!'], 'praise-9': ['برافو عليك، شغلك كتير حلو!', 'برافو عليكي، شغلك كتير حلو!'],
+        'praise-10': ['إنت بطل!', 'إنتي بطلة!'], 'praise-11': ['قلتها صح!', 'قلتيها صح!'],
+        'retry-1': ['لا، جرّب كمان مرة!', 'لا، جرّبي كمان مرة!'], 'retry-2': ['قرّبت! يلا كمان مرة!', 'قرّبتي! يلا كمان مرة!'], 'retry-3': ['ولا يهمّك، منجرّب سوا!', 'ولا يهمّك، منجرّب سوا!'], 'retry-5': ['فكّر شوي!', 'فكّري شوي!'],
+        'ask-say': ['قول', 'قولي'], 'ask-listen': ['اسمع منيح!', 'اسمعي منيح!'], 'ask-listen-turn': ['اسمع منيح، وبعدين دورك!', 'اسمعي منيح، وبعدين دورك!'], 'ask-turn': ['دورك!', 'دورك!'], 'ask-like-me': ['قول متلي!', 'قولي متلي!'],
+        'done-1': ['خلصنا! برافو عليك!', 'خلصنا! برافو عليكي!'], 'bye': ['باي باي! منشوفك المرة الجاية!', 'باي باي! منشوفك المرة الجاية!']
+    };
+    // Boy or girl not chosen yet: a phrase that fits both. «دورك» and the like have none, so they stay as they were (boy).
+    const NEUTRAL = { 'praise-2': 'praise-1', 'praise-6': 'praise-5', 'praise-9': 'praise-7', 'praise-10': 'praise-4', 'praise-11': 'praise-8', 'retry-1': 'retry-4', 'retry-2': 'retry-4', 'retry-3': 'retry-4', 'retry-5': 'retry-4', 'done-1': 'done-2' };
+    const TEXT = { ...BOTH };
+    for (const [name, [boy, girl]] of Object.entries(VOICED)) { TEXT[`${name}-boy`] = boy; TEXT[`${name}-girl`] = girl; }
+    const spoken = () => root.ChildVoice?.active?.() || '';
+    /** The recording for a prompt and a child ('male', 'female' or ''). */
+    const fileOf = (name, child = spoken()) => !VOICED[name] ? name : child ? `${name}-${child === 'female' ? 'girl' : 'boy'}` : NEUTRAL[name] || `${name}-boy`;
+    // Short phrases said after one answer. «قلتها صح» and the long ones are kept out: they do not fit every game.
+    const PRAISE = ['praise-1', 'praise-4', 'praise-5', 'praise-7', 'praise-8'], PRAISE_VOICED = ['praise-2', 'praise-6', 'praise-10'];
+    const RETRY = ['retry-4'], RETRY_VOICED = ['retry-1', 'retry-2', 'retry-3', 'retry-5'];
+    const praiseList = () => spoken() ? [...PRAISE, ...PRAISE_VOICED] : PRAISE;
+    const retryList = () => spoken() ? RETRY_VOICED : RETRY;
     // Where the recordings are: sounds/prompts/ by default, or the script tag's data-base (e.g. assets/sounds/prompts/).
     const BASE = root.document?.currentScript?.dataset.base || 'sounds/prompts/';
     const missing = new Set();
     let player = null, token = 0, voice;
-    const pick = list => list[Math.floor(Math.random() * list.length)];
+    let last = '';
+    // Never the same phrase twice in a row.
+    const pick = list => { const rest = list.length > 1 ? list.filter(name => name !== last) : list; return last = rest[Math.floor(Math.random() * rest.length)]; };
     function arabicVoice() {
         if (voice !== undefined) return voice;
         const voices = root.speechSynthesis?.getVoices?.() || [];
@@ -59,8 +78,9 @@
         });
     }
     /** Play one prompt by name. Resolves to true when it was heard, false otherwise. Never rejects. */
-    async function say(name) {
+    async function say(name, child) {
         const ticket = ++token;
+        name = fileOf(name, child);
         const text = TEXT[name];
         if (!text) return false;
         if (!missing.has(name)) {
@@ -86,7 +106,7 @@
         player.play().catch(() => {}).finally(() => { player.muted = false; });
     }
     root.speechSynthesis?.addEventListener?.('voiceschanged', () => { voice = undefined; });
-    const api = { TEXT, PRAISE, RETRY, say, word, stop, unlock, praise: () => say(pick(PRAISE)), retry: () => say(pick(RETRY)) };
+    const api = { TEXT, PRAISE, RETRY, PRAISE_VOICED, RETRY_VOICED, fileOf, say, word, stop, unlock, praise: () => say(pick(praiseList())), retry: () => say(pick(retryList())) };
     root.VocPrompts = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

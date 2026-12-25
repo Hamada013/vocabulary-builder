@@ -65,12 +65,12 @@
                 const input = document.createElement('input'); input.value = child.name; input.maxLength = 60; input.dir = 'auto'; input.required = true; input.setAttribute('aria-label', 'الاسم الجديد');
                 const save = document.createElement('button'); save.type = 'submit'; save.textContent = 'حفظ';
                 form.append(input, save); nameBox.replaceWith(form); input.focus(); input.select();
-                const done = () => { if (P.rename(child.id, input.value)) { if (child.id === P.active()?.id) document.querySelectorAll('[data-child-profile] .child-name').forEach(el => { el.textContent = P.active().name; }); redraw(); } else { input.setCustomValidity('هذا الاسم مستخدم أو فارغ'); input.reportValidity(); } };
+                const done = () => { if (P.rename(child.id, input.value)) { window.ChildVoice.rename(child.name, input.value); if (child.id === P.active()?.id) document.querySelectorAll('[data-child-profile] .child-name').forEach(el => { el.textContent = P.active().name; }); redraw(); } else { input.setCustomValidity('هذا الاسم مستخدم أو فارغ'); input.reportValidity(); } };
                 form.onsubmit = event => { event.preventDefault(); done(); };
                 input.onkeydown = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); redraw(); } };
                 input.oninput = () => input.setCustomValidity('');
             };
-            return [level, rename];
+            return [level, window.ChildVoice.toggle(child), rename];
         }
         dialog.querySelector('form').addEventListener('submit', event => { event.preventDefault(); enter(dialog.querySelector('input').value); });
         dialog.querySelector('#child-close').addEventListener('click', () => { if (P.active()) dialog.close(); });
