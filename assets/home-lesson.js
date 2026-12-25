@@ -3,6 +3,11 @@
     'use strict';
     function text(name, lesson, items) {
         const byKey = new Map(items.map(item => [item.key, item.name]));
+        if (root.HomeIdeas) {
+            const trained = lesson.keys.map(key => ({ key, title: byKey.get(key) })).filter(item => item.title), evidence = lesson.evidence || [];
+            const wrong = new Set(evidence.flatMap(entry => entry.records).filter(record => !record.correct).map(record => record.key));
+            if (trained.length) return root.HomeIdeas.message({ name, items: trained, missed: trained.filter(item => wrong.has(item.key)).map(item => item.title), spoken: evidence.some(entry => entry.domain === 'expressive'), turn: Math.floor(Date.parse(lesson.date) / 864e5) || 0 });
+        }
         const words = keys => keys.map(key => byKey.get(key)).filter(Boolean).join('، ');
         const lines = [`مرحباً، أنا ${name}!`, `اليوم اشتغلت على هالكلمات: ${words(lesson.keys)}.`, ''];
         for (const [domain, label] of [['receptive', 'فهم الكلمات'], ['expressive', 'تسمية الكلمات']]) {

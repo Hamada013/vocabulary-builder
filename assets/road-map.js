@@ -163,13 +163,15 @@
     function parentsCard(map) {
         document.querySelector('.road-parents')?.remove();
         const day = map.list.filter(d => d.done).at(-1); if (!day || String(day.done).slice(0, 10) !== new Date().toISOString().slice(0, 10)) return;
-        const words = day.keys.map(key => byKey.get(key)?.name).filter(Boolean), name = P.active()?.name || '';
-        const text = `مرحباً! اليوم تدرّب ${name} على هالكلمات: ${words.join('، ')}.\nبالبيت: اختاروا كلمتين وقولوهم وقت اللعب أو الأكل، واستنّوا شوي حتى يحاول ${name} يقولها. شجّعوه على كل محاولة.`;
+        // 2026-12-25: goal, words and real-life activities (assets/home-ideas.js); the therapist can edit it before sending.
+        const items = day.keys.map(key => ({ key, title: byKey.get(key)?.name })).filter(item => item.title);
+        const goalId = day.type === 'learn' ? day.station : null; // a review or «نعيد» day mixes goals: the words decide
+        const message = root.HomeIdeas.message({ name: P.active()?.name || '', goalId, items, missed: items.filter(item => day.wrong?.includes(item.key)).map(item => item.title), spoken: day.games?.includes('rapid'), turn: map.list.indexOf(day) });
         const card = document.createElement('section'); card.className = 'road-parents'; card.setAttribute('aria-label', 'رسالة الأهل');
-        card.innerHTML = `<h2>رسالة الأهل لليوم</h2><p></p><div><button type="button" data-share>مشاركة</button><button type="button" data-copy>نسخ</button></div>`;
-        card.querySelector('p').textContent = text;
-        card.querySelector('[data-share]').onclick = () => navigator.share ? navigator.share({ text }).catch(() => {}) : open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-        card.querySelector('[data-copy]').onclick = async event => { try { await navigator.clipboard.writeText(text); event.target.textContent = 'نُسخ'; } catch {} };
+        card.innerHTML = '<h2>رسالة الأهل لليوم</h2><textarea dir="rtl" rows="9" aria-label="رسالة الأهل، يمكنك تعديلها قبل الإرسال"></textarea><div><button type="button" data-share>مشاركة</button><button type="button" data-copy>نسخ</button></div>';
+        const input = card.querySelector('textarea'); input.value = message;
+        card.querySelector('[data-share]').onclick = () => navigator.share ? navigator.share({ text: input.value }).catch(() => {}) : open(`https://wa.me/?text=${encodeURIComponent(input.value)}`, '_blank', 'noopener');
+        card.querySelector('[data-copy]').onclick = async event => { try { await navigator.clipboard.writeText(input.value); event.target.textContent = 'نُسخ'; } catch {} };
         $('#road-path').before(card);
     }
     function renderMap(map, list, next) {

@@ -150,8 +150,11 @@
     };
     const names = Object.keys(T);
     let last = '', busy = null;
+    let swapped = false;
     function play(swap, name) {
-        if (busy) return busy;
+        // A second call before the swap is a double tap. After it, a step that turned out empty has moved on by itself:
+        // draw the new one now, or the screen stays blank for ever (2026-12-24).
+        if (busy) { if (swapped) swap?.(); return busy; }
         if (calm() || !document.body.animate) { swap?.(); return Promise.resolve(); }
         root.SenbFun?.dismiss?.();
         name = T[name] ? name : pick(names.filter(n => n !== last)); last = name;
@@ -160,8 +163,9 @@
         let dur; cast = [];
         try { dur = T[name](L); } catch (e) { console.error(e); cast.forEach(a => a.stop()); L.remove(); swap?.(); return Promise.resolve(); }
         const friends = cast; cast = []; root.FunThings?.dismiss?.();
+        swapped = false;
         busy = new Promise(done => {
-            setTimeout(() => { try { swap?.(); } catch (e) { console.error(e); } }, 480);
+            setTimeout(() => { swapped = true; try { swap?.(); } catch (e) { console.error(e); } }, 480);
             setTimeout(() => { friends.forEach(a => a.stop()); L.remove(); busy = null; done(); }, dur + 60);
         });
         return busy;
