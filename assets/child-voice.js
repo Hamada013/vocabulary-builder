@@ -2,8 +2,8 @@
  *   ChildVoice.of(name)            'male', 'female' or '' (not chosen: only phrases that fit both are played)
  *   ChildVoice.active()            the same for the child whose account is open
  *   ChildVoice.toggle(child)       the two small faces beside the level in «حسابات الأطفال»
- * The choice is kept by child name on this device for all the apps. Until the therapist chooses here, the answer
- * given on the reports page («صبي أو بنت») is used. */
+ * The choice is made once on the clinic board (the child's account card) and reaches every app with the sync
+ * (assets/suite-child.js). A choice made here counts on this device until the board's answer changes. */
 ((root) => {
     'use strict';
     const KEY = 'speech-child-voice-v1';
@@ -12,10 +12,11 @@
     let memory = { chosen: {}, clinic: {} };
     function read() { try { const saved = JSON.parse(root.localStorage.getItem(KEY)); if (saved) memory = { chosen: saved.chosen || {}, clinic: saved.clinic || {} }; } catch {} return memory; }
     function write(data) { memory = data; try { root.localStorage.setItem(KEY, JSON.stringify(data)); } catch {} }
-    // The clinic's list is only here for a moment after a sync; remember what it says for the game pages.
+    // The board's answer, kept by assets/suite-child.js. A new answer there replaces a choice made here before it.
     function learn() {
-        const data = read(); let changed = false;
-        for (const child of root.SpeechSync?.sync?.children || []) { const value = kind(child.gender), name = clean(child.name); if (value && data.clinic[name] !== value) { data.clinic[name] = value; changed = true; } }
+        const data = read(); let changed = false, board = {};
+        try { board = JSON.parse(root.localStorage.getItem('speech-child-profile-v1')) || {}; } catch {}
+        for (const child of Object.values(board)) { const value = kind(child.gender), name = clean(child.name); if (value && data.clinic[name] !== value) { data.clinic[name] = value; delete data.chosen[name]; changed = true; } }
         if (changed) write(data);
         return changed;
     }
@@ -46,5 +47,5 @@
 .child-voice button[aria-pressed=true]{background:#fff;border-color:#0284c7}.child-voice button[aria-pressed=true] svg{opacity:1;filter:none}
 .child-voice button:focus-visible{outline:3px solid #0284c7;outline-offset:1px}`;
     document.head.append(style);
-    for (const wait of [3000, 9000, 25000]) setTimeout(() => { if (learn()) root.dispatchEvent(new Event('child-voice-learned')); }, wait);
+    root.addEventListener('suite-child', () => { if (learn()) root.dispatchEvent(new Event('child-voice-learned')); });
 })(globalThis);

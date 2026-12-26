@@ -131,6 +131,7 @@
  const app=document.currentScript.dataset.app,progress=()=>({voc:root.VocProgress,senb:root.SenbProgress,taffaha:root.TaffahaProgress})[app];
  let storage;try{storage=root.localStorage;}catch{storage={getItem(){},setItem(){throw Error('unavailable');}};}
  const model=create({app,storage,owner:()=>progress()?.active()});let dialog,input,status,trigger,expiryTimer;
+ const sentHome=()=>root.SuiteChild?.sentHome?.(app,progress()?.active()?.id,input.value); // also on the parents' board
  function open(lessonOnly=false){
   if(!progress()?.active()||dialog?.open)return;
   root.dispatchEvent(new Event('suite-navigation-open'));root.AppNavigation?.closeSettings(false,true);
@@ -147,9 +148,9 @@
    dialog.querySelector('[data-homework-close]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.returnTo?.focus());
    dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();});
    input.addEventListener('input',()=>{if(dialog.lessonOnly)model.editLesson(dialog.draftId,input.value);else model.edit(input.value);});
-   dialog.querySelector('[data-homework-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(input.value);status.textContent='تم نسخ رسالتنا';}catch{input.focus();input.select();status.textContent='حدّدنا الرسالة؛ فيكم تنسخوها من هون.';}};
+   dialog.querySelector('[data-homework-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(input.value);sentHome();status.textContent='تم نسخ رسالتنا';}catch{input.focus();input.select();status.textContent='حدّدنا الرسالة؛ فيكم تنسخوها من هون.';}};
   }
-  dialog.querySelector('[data-homework-share]').onclick=async()=>{try{await navigator.share({title:'درسنا بالبيت',text:input.value});}catch(error){if(error.name!=='AbortError')status.textContent='تعذّرت المشاركة. يمكنكم نسخ الرسالة.';}};
+  dialog.querySelector('[data-homework-share]').onclick=async()=>{try{await navigator.share({title:'درسنا بالبيت',text:input.value});sentHome();}catch(error){if(error.name!=='AbortError')status.textContent='تعذّرت المشاركة. يمكنكم نسخ الرسالة.';}};
   dialog.returnTo=document.activeElement;dialog.draftId=draftId;if(lessonOnly)lessonText=model.lessonDraft(draftId)||lessonText;
   dialog.lessonOnly=lessonOnly;const available=!!lessonText;input.value=lessonText||'';input.hidden=!available;dialog.querySelector('[data-homework-copy]').hidden=!available;dialog.querySelector('[data-homework-empty]').hidden=available;
   dialog.querySelector('[data-homework-share]').hidden=!available||!navigator.share;

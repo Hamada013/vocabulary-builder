@@ -53,6 +53,7 @@
                 : (await Promise.all((sync.device.children || []).map(id => store.getDoc(store.doc(db, 'children', id))))).filter(entry => entry.exists());
         }
         const all = list.map(entry => ({ id: entry.id, ...entry.data() }));
+        root.SuiteChild?.learn(all); // boy or girl and the date of birth, chosen on the clinic board, for every app on this device
         root.SpeechEntry?.refresh?.(all);
         // 2026-12-01: keep each clinic child's birth date on this device (the road map's daily training uses the age).
         try { const births = {}; for (const child of all) if (child.birth) births[child.id] = child.birth; localStorage.setItem('speech-child-birth-v1', JSON.stringify(births)); } catch {}
@@ -121,11 +122,13 @@
         return seen.by;
     }
     if (root.document) setInterval(() => { try { for (const [localId] of Object.entries(link())) { const child = localChildren().find(entry => entry.id === localId); if (child) markSessions(`${HOME}:${localId}`, child); } } catch {} }, 20000);
+    // The last message the therapist sent home from this app (SuiteChild.sentHome); the parents' board shows it.
+    const homeNote = localId => !root.SuiteChild?.family && read('speech-home-note-v1', {})[HOME]?.[localId] || null;
     async function send() {
         const { store, db } = await load(), mine = link(), sent = read(SENT_KEY, {}), local = localChildren(), s = state() || {};
         for (const [localId, childId] of Object.entries(mine)) {
             const child = local.find(entry => entry.id === localId); if (!child) continue;
-            const by = markSessions(`${HOME}:${localId}`, child), extra = { ...(usageOf(localId) ? { _usage: usageOf(localId) } : {}), ...(Object.keys(by).length ? { _by: by } : {}) };
+            const by = markSessions(`${HOME}:${localId}`, child), extra = { ...(usageOf(localId) ? { _usage: usageOf(localId) } : {}), ...(Object.keys(by).length ? { _by: by } : {}), ...(homeNote(localId) ? { homeNote: homeNote(localId) } : {}) };
             const data = JSON.stringify(Object.keys(extra).length ? { ...child, ...extra } : child), tag = `${HOME}:${localId}`, h = hash(data);
             if (sent[tag] === h) continue;
             if (data.length > 900000) { sync.error = `سجل ${child.name} كبير جداً للإرسال.`; continue; }

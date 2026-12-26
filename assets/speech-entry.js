@@ -14,6 +14,8 @@
  * - «عيادتي» (the therapist's clinic app, 2026-12-21): the therapist picks a child there once; in therapist mode every
  *   app then opens on that child (shared storage on this site, or #hub=<name>&at=<time>&apps=<ids> on the app's address
  *   when the app runs on its own). The child must be turned on for the app; a later switch inside the app still works.
+ * - A family's device (2026-12-26, assets/suite-child.js): after parents signed in on it, and inside «لوحة طفلي», the
+ *   start screen has no «المعالج» button, and the apps show nothing of the therapist. 013 in the number box still works.
  * - This keeps parents to their own child and strangers away from children's data; it is not a security system
  *   (the code is public and there is no server of our own). */
 ((root) => {
@@ -62,6 +64,9 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
 
     // ---- The locked screen ----
     let screen;
+    const asTherapist = () => { write({ mode: 'therapist' }); root.SuiteChild?.check(); unlock(); };
+    // Parents never see a therapist button: not on a device they signed in on, and not inside their board.
+    const familyDevice = () => { try { return !!root.SuiteChild?.family || root.top !== root || !!localStorage.getItem('speech-entry-link-v1'); } catch { return true; } };
     function lock(message = '') {
         style();
         // A modal window, so it sits above the app's own windows; Escape cannot close it.
@@ -74,19 +79,19 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
             <input data-number inputmode="numeric" autocomplete="off" maxlength="7" placeholder="رقم الطفل" aria-label="رقم الطفل">
             <button type="submit" data-enter>دخول</button>
             <p role="alert">${message}</p>
-            <button type="button" data-therapist aria-expanded="false">${LOCK}المعالج</button>
-            <div data-therapist-box hidden><input data-key type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="رمز المعالج" aria-label="رمز المعالج"></div></form>`;
+            ${familyDevice() ? '' : `<button type="button" data-therapist aria-expanded="false">${LOCK}المعالج</button>
+            <div data-therapist-box hidden><input data-key type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="رمز المعالج" aria-label="رمز المعالج"></div>`}</form>`;
         document.body.append(screen); closeOthers(); screen.showModal();
         const form = screen.querySelector('form'), alert = screen.querySelector('[role=alert]'), enter = screen.querySelector('[data-enter]');
         const number = screen.querySelector('[data-number]');
         number.oninput = () => {
             // Only two bars (2026-11-30): the therapist types 013 in the number bar to open everything.
-            if (digits(number.value) === CODE) { write({ mode: 'therapist' }); unlock(); return; }
+            if (digits(number.value) === CODE) { asTherapist(); return; }
             const d = digits(number.value).slice(0, 6); number.value = d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; };
         // 2026-12-01: a separate «المعالج» button opens a small box for 013 (013 in the number bar still works).
         const therapistButton = screen.querySelector('[data-therapist]'), therapistBox = screen.querySelector('[data-therapist-box]'), key = screen.querySelector('[data-key]');
-        therapistButton.onclick = () => { therapistBox.hidden = !therapistBox.hidden; therapistButton.setAttribute('aria-expanded', String(!therapistBox.hidden)); if (!therapistBox.hidden) key.focus(); };
-        key.oninput = () => { if (digits(key.value) === CODE) { write({ mode: 'therapist' }); unlock(); } else if (digits(key.value).length >= 3) { alert.textContent = 'الرمز غير صحيح.'; key.value = ''; } };
+        if (therapistButton) therapistButton.onclick = () => { therapistBox.hidden = !therapistBox.hidden; therapistButton.setAttribute('aria-expanded', String(!therapistBox.hidden)); if (!therapistBox.hidden) key.focus(); };
+        if (key) key.oninput = () => { if (digits(key.value) === CODE) asTherapist(); else if (digits(key.value).length >= 3) { alert.textContent = 'الرمز غير صحيح.'; key.value = ''; } };
         form.onsubmit = async event => {
             event.preventDefault(); alert.textContent = '';
             const name = screen.querySelector('[data-name]').value.trim(), code = digits(number.value);
@@ -98,7 +103,8 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
                 const child = await root.SpeechSync.joinChild(name, code);
                 if (!(child.apps || []).includes(HOME)) throw Error('هذا الطفل غير مضاف إلى هذا التطبيق بعد. اطلب من المعالج إضافته.');
                 if (expired(child)) throw Error(ENDED);
-                write({ mode: 'parent', child: { id: child.id, name: child.name, code: child.code, apps: child.apps || [], until: child.until || null } });
+                write({ mode: 'parent', child: { id: child.id, name: child.name, code: child.code, apps: child.apps || [], until: child.until || null, gender: child.gender || '', birth: child.birth || '', group: child.group || '' } });
+                root.SuiteChild?.learn([child]); root.SuiteChild?.check();
                 try { sessionStorage.setItem(WELCOME_KEY, '1'); } catch {}
                 open(true);
             } catch (error) { alert.textContent = /[؀-ۿ]/.test(error?.message || '') ? error.message : 'الاسم أو الرقم غير صحيح.'; enter.disabled = false; enter.textContent = 'دخول'; }
@@ -151,7 +157,7 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
         const entry = read(); if (entry?.mode !== 'parent') return;
         const latest = children.find(child => child.id === entry.child.id); if (!latest) return;
         const wasLocked = expired(entry.child) || !(entry.child.apps || []).includes(HOME);
-        entry.child = { ...entry.child, name: latest.name, apps: latest.apps || [], until: latest.until || null }; write(entry);
+        entry.child = { ...entry.child, name: latest.name, apps: latest.apps || [], until: latest.until || null, gender: latest.gender || '', birth: latest.birth || '', group: latest.group || '' }; write(entry);
         if (wasLocked && !expired(entry.child) && entry.child.apps.includes(HOME)) location.reload();
         else if (!wasLocked && (expired(entry.child) || !entry.child.apps.includes(HOME))) open(false);
     }
@@ -200,7 +206,7 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
         if (!document.getElementById('speech-welcome-style')) { const tag = document.createElement('style'); tag.id = 'speech-welcome-style'; tag.textContent = WELCOME_CSS; document.head.append(tag); }
         const box = document.createElement('dialog'); box.className = 'speech-welcome'; box.dir = 'rtl'; box.setAttribute('aria-labelledby', 'speech-welcome-title');
         const src = logo(), until = child.until ? new Intl.DateTimeFormat('en-GB').format(new Date(child.until)) : '';
-        const colors = ['#f59e0b', '#22c55e', '#38bdf8', '#f472b6', '#a78bfa', '#facc15', '#fb7185', '#34d399'];
+        const colors = ['#0ea5e9', '#22c55e', '#38bdf8', '#f472b6', '#a78bfa', '#2dd4bf', '#fb7185', '#34d399'];
         const dots = colors.concat(colors).map((c, i) => { const a = i / 16 * Math.PI * 2, r = 110 + (i % 2) * 40; return `<i style="background:${c};--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px"></i>`; }).join('');
         box.innerHTML = `<div class="speech-welcome-dots" aria-hidden="true">${dots}</div>${src ? `<img src="${src}" alt="">` : ''}<h2 id="speech-welcome-title">أهلاً وسهلاً!</h2>
             <p class="speech-welcome-who">أنا أحمد غانم، أخصائي النطق واللغة.</p><p>سعيد جداً بالعمل مع <bdi>${escape(child.name)}</bdi>، وأتمنى لكم وقتاً ممتعاً ومفيداً.</p>

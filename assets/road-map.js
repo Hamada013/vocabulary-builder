@@ -169,9 +169,9 @@
         const message = root.HomeIdeas.message({ name: P.active()?.name || '', goalId, items, missed: items.filter(item => day.wrong?.includes(item.key)).map(item => item.title), spoken: day.games?.includes('rapid'), turn: map.list.indexOf(day) });
         const card = document.createElement('section'); card.className = 'road-parents'; card.setAttribute('aria-label', 'رسالة الأهل');
         card.innerHTML = '<h2>رسالة الأهل لليوم</h2><textarea dir="rtl" rows="9" aria-label="رسالة الأهل، يمكنك تعديلها قبل الإرسال"></textarea><div><button type="button" data-share>مشاركة</button><button type="button" data-copy>نسخ</button></div>';
-        const input = card.querySelector('textarea'); input.value = message;
-        card.querySelector('[data-share]').onclick = () => navigator.share ? navigator.share({ text: input.value }).catch(() => {}) : open(`https://wa.me/?text=${encodeURIComponent(input.value)}`, '_blank', 'noopener');
-        card.querySelector('[data-copy]').onclick = async event => { try { await navigator.clipboard.writeText(input.value); event.target.textContent = 'نُسخ'; } catch {} };
+        const input = card.querySelector('textarea'), sentHome = () => root.SuiteChild?.sentHome?.('voc', P.active()?.id, input.value); input.value = message; // sent = also on the parents' board
+        card.querySelector('[data-share]').onclick = () => navigator.share ? navigator.share({ text: input.value }).then(sentHome).catch(() => {}) : sentHome() || open(`https://wa.me/?text=${encodeURIComponent(input.value)}`, '_blank', 'noopener');
+        card.querySelector('[data-copy]').onclick = async event => { try { await navigator.clipboard.writeText(input.value); sentHome(); event.target.textContent = 'نُسخ'; } catch {} };
         $('#road-path').before(card);
     }
     function renderMap(map, list, next) {
