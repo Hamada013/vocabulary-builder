@@ -179,7 +179,7 @@
         const line = domain => { const pts = points.map((day, i) => [x(i), day[domain].total ? y(percent(day[domain])) : null]).filter(p => p[1] != null); if (!pts.length) return '';
             return `<path class="report-line" pathLength="1" d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')}" stroke="${colors[domain]}"/>${pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" fill="#fff" stroke="${colors[domain]}" stroke-width="3"/>`).join('')}`; };
         const grid = [0, 50, 80, 100].map(v => `<line x1="${pad}" x2="${W - pad}" y1="${y(v)}" y2="${y(v)}" class="${v === 80 ? 'report-goal-line' : ''}"/><text x="${pad - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
-        const labels = points.map((day, i) => i === 0 || i === points.length - 1 ? `<text x="${x(i)}" y="${H - 2}" text-anchor="middle">${day.date.slice(5).replace('-', '/')}</text>` : '').join('');
+        const labels = points.map((day, i) => i === 0 || i === points.length - 1 ? `<text x="${x(i)}" y="${H - 2}" text-anchor="middle">${day.date.slice(5).split('-').reverse().join('/')}</text>` : '').join('');
         return `<svg class="report-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="الفهم والتسمية يوماً بيوم">${grid}${labels}${line('receptive')}${line('expressive')}</svg>
             <p class="report-legend"><span style="--c:${colors.receptive}">الفهم</span><span style="--c:${colors.expressive}">التسمية</span><span class="report-legend-goal">خط الهدف 80%</span></p>`;
     }
