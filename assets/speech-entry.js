@@ -1,26 +1,26 @@
-/* The start screen: the app opens locked, showing its logo and three bars: the child's name, the child's number,
- * and the therapist bar. Identical in كلمة, جملة, مقطع and اتبع التعليمات; the script tag names its app:
- * <script defer src="assets/speech-entry.js" data-app="voc"></script> (after speech-sync.js).
+/* The start screen: the app opens locked until it knows who is using it. Identical in every speech app; the script tag
+ * names its app: <script defer src="assets/speech-entry.js" data-app="voc"></script> (after speech-sync.js).
  *
- * - Parents type the child's name and the 6-digit number the therapist shared («مشاركة مع الأهل» on the reports
- *   page). The first time, this also connects the device to the clinic (assets/speech-sync.js) and adds the child;
- *   after that the app opens straight on that child, and the accounts window shows only that child.
- * - The therapist bar asks for 013 and opens the app as before (all accounts). The choice is remembered on this
- *   device for every app on the site, until «قفل التطبيق» in the clinic window (the cloud button).
- * - Each child's account is valid until a date the therapist chooses on the reports page (3, 6, 9 or 12 months).
- *   After it, the app shows the start screen with «انتهت مدة حساب الطفل» until the therapist renews it; the new date
- *   reaches the device the next time it is online.
- * - A personal link from the reports page («مشاركة مع الأهل») fills in the name and number and signs in by itself.
+ * - Parents never type a name, a number or a password (2026-12-26). The therapist sends one private link («مشاركة مع
+ *   الأهل» on the clinic board): it opens «لوحة طفلي» signed in, and every app opened from there is signed in too, because
+ *   the apps share this site's storage. #k=<key> on an app's own address works the same way. The start screen only says
+ *   to open the link, with a box to paste it.
+ * - Locked for now: when the therapist switches the access off, or turns this app off for the child, the app shows
+ *   «مقفل الآن» with a WhatsApp button. It opens again by itself once the therapist switches it on. The lock itself is
+ *   in the database rules (assets/speech-sync.js asks at the start and every minute); this file only shows it.
+ * - The therapist: 013, as before (opens every account; remembered on this device for every app on the site).
+ * - Each child's account is valid until a date the therapist chooses (3, 6, 9 or 12 months).
  * - «عيادتي» (the therapist's clinic app, 2026-12-21): the therapist picks a child there once; in therapist mode every
  *   app then opens on that child (shared storage on this site, or #hub=<name>&at=<time>&apps=<ids> on the app's address
  *   when the app runs on its own). The child must be turned on for the app; a later switch inside the app still works.
- * - A family's device (2026-12-26, assets/suite-child.js): after parents signed in on it, and inside «لوحة طفلي», the
- *   start screen has no «المعالج» button, and the apps show nothing of the therapist. 013 in the number box still works.
- * - This keeps parents to their own child and strangers away from children's data; it is not a security system
- *   (the code is public and there is no server of our own). */
+ * - A family's device (assets/suite-child.js): the start screen has no «المعالج» button, and the apps show nothing of
+ *   the therapist. */
 ((root) => {
     'use strict';
-    const HOME = root.document?.currentScript?.dataset.app || '', ENTRY_KEY = 'speech-entry-v1', CODE = '013';
+    const HOME = root.document?.currentScript?.dataset.app || '', ENTRY_KEY = 'speech-entry-v1', LINK_KEY = 'speech-entry-key-v1', CODE = '013';
+    const WHATSAPP = 'https://wa.me/963988451245';
+    // The key in a private link, or typed on its own: 12 letters and digits (no 0/O, 1/I/L).
+    const keyIn = text => (/(?:^|[#&?]k=)([A-HJ-NP-Z2-9]{12})(?![A-Za-z0-9])/i.exec(String(text || '').trim()) || [])[1]?.toUpperCase() || '';
     const read = () => { try { return JSON.parse(localStorage.getItem(ENTRY_KEY)); } catch { return null; } };
     const write = value => { try { localStorage.setItem(ENTRY_KEY, JSON.stringify(value)); } catch {} };
     const digits = value => String(value || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\D/g, '');
@@ -37,10 +37,13 @@
 .speech-entry::backdrop{background:#f8fafc}
 .speech-entry form{width:min(380px,100%);display:grid;gap:14px;text-align:center}
 .speech-entry-logo{width:96px;height:96px;margin:0 auto;border-radius:28px;object-fit:cover;box-shadow:0 10px 30px #0f2a3a26;background:#fff}
-.speech-entry h1{margin:4px 0 8px;font-size:26px}
+.speech-entry h1{margin:4px 0 8px;font-size:26px;font-weight:800;line-height:1.4}
 .speech-entry input{width:100%;box-sizing:border-box;min-height:56px;padding:10px 16px;border:2px solid #dbe7ee;border-radius:18px;background:#fff;color:inherit;font:inherit;font-size:19px;text-align:center}
-.speech-entry input[data-number]{direction:ltr;letter-spacing:.2em;font-weight:800}
-.speech-entry input[data-number]:placeholder-shown{direction:rtl;letter-spacing:normal;font-weight:400}
+.speech-entry input[data-link]{direction:ltr}.speech-entry input[data-link]:placeholder-shown{direction:rtl}
+.speech-entry a[data-write]{display:grid;place-items:center;min-height:56px;border-radius:18px;background:#0284c7;color:#fff;font-size:19px;font-weight:800;text-decoration:none}
+.speech-entry [data-again]{background:#fff;color:#18394b;border:2px solid #dbe7ee}.speech-entry [data-again]:disabled{opacity:.6}
+.speech-entry [data-other]{min-height:44px;background:none;color:#587082;font-size:16px;text-decoration:underline;text-underline-offset:5px}
+.speech-entry-shut{display:grid;place-items:center;width:84px;height:84px;margin:4px auto 0;border-radius:50%;background:#e0f2fe;color:#0369a1}.speech-entry-shut svg{width:40px;height:40px}
 .speech-entry input:focus{outline:none;border-color:#0284c7;box-shadow:0 0 0 4px #0284c726}
 .speech-entry button{min-height:56px;border:0;border-radius:18px;font:inherit;font-size:19px;font-weight:800;cursor:pointer}
 .speech-entry [data-enter]{background:#0284c7;color:#fff}.speech-entry [data-enter]:disabled{opacity:.6}
@@ -67,59 +70,69 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
     const asTherapist = () => { write({ mode: 'therapist' }); root.SuiteChild?.check(); unlock(); };
     // Parents never see a therapist button: not on a device they signed in on, and not inside their board.
     const familyDevice = () => { try { return !!root.SuiteChild?.family || root.top !== root || !!localStorage.getItem('speech-entry-link-v1'); } catch { return true; } };
-    function lock(message = '') {
+    function frame(inside, titled) {
         style();
         // A modal window, so it sits above the app's own windows; Escape cannot close it.
         screen?.remove(); screen = document.createElement('dialog'); screen.className = 'speech-entry'; screen.dir = 'rtl'; screen.setAttribute('aria-labelledby', 'speech-entry-title');
         screen.addEventListener('cancel', event => event.preventDefault());
         const src = logo();
-        screen.innerHTML = `<form novalidate>${src ? `<img class="speech-entry-logo" src="${src}" alt="">` : ''}<h1 id="speech-entry-title">${title()}</h1>
-            <p class="speech-entry-hello">أهلاً وسهلاً! اكتبوا اسم الطفل ورقمه كما وصلكم من المعالج.</p>
-            <input data-name autocomplete="off" maxlength="60" placeholder="اسم الطفل" aria-label="اسم الطفل" dir="auto">
-            <input data-number inputmode="numeric" autocomplete="off" maxlength="7" placeholder="رقم الطفل" aria-label="رقم الطفل">
+        screen.innerHTML = `<form novalidate>${src ? `<img class="speech-entry-logo" src="${src}" alt="">` : ''}<h1 id="speech-entry-title">${titled || title()}</h1>${inside}</form>`;
+        document.body.append(screen); closeOthers(); screen.showModal(); return screen;
+    }
+    function lock(message = '') {
+        frame(`<p class="speech-entry-hello">أهلاً وسهلاً! افتحوا الرابط الذي أرسله أحمد غانم، فيُفتح كل شيء وحده.</p>
+            <input data-link autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="300" placeholder="أو ألصقوا الرابط هنا" aria-label="الرابط الذي أرسله المعالج">
             <button type="submit" data-enter>دخول</button>
             <p role="alert">${message}</p>
             ${familyDevice() ? '' : `<button type="button" data-therapist aria-expanded="false">${LOCK}المعالج</button>
-            <div data-therapist-box hidden><input data-key type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="رمز المعالج" aria-label="رمز المعالج"></div>`}</form>`;
-        document.body.append(screen); closeOthers(); screen.showModal();
-        const form = screen.querySelector('form'), alert = screen.querySelector('[role=alert]'), enter = screen.querySelector('[data-enter]');
-        const number = screen.querySelector('[data-number]');
-        number.oninput = () => {
-            // Only two bars (2026-11-30): the therapist types 013 in the number bar to open everything.
-            if (digits(number.value) === CODE) { asTherapist(); return; }
-            const d = digits(number.value).slice(0, 6); number.value = d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; };
-        // 2026-12-01: a separate «المعالج» button opens a small box for 013 (013 in the number bar still works).
+            <div data-therapist-box hidden><input data-key type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="رمز المعالج" aria-label="رمز المعالج"></div>`}`);
+        const form = screen.querySelector('form'), alert = screen.querySelector('[role=alert]'), enter = screen.querySelector('[data-enter]'), box = screen.querySelector('[data-link]');
+        // The therapist types 013 here on any device, or uses the «المعالج» button.
+        box.oninput = () => { if (digits(box.value) === CODE && box.value.trim().length <= 3) asTherapist(); };
         const therapistButton = screen.querySelector('[data-therapist]'), therapistBox = screen.querySelector('[data-therapist-box]'), key = screen.querySelector('[data-key]');
         if (therapistButton) therapistButton.onclick = () => { therapistBox.hidden = !therapistBox.hidden; therapistButton.setAttribute('aria-expanded', String(!therapistBox.hidden)); if (!therapistBox.hidden) key.focus(); };
         if (key) key.oninput = () => { if (digits(key.value) === CODE) asTherapist(); else if (digits(key.value).length >= 3) { alert.textContent = 'الرمز غير صحيح.'; key.value = ''; } };
         form.onsubmit = async event => {
             event.preventDefault(); alert.textContent = '';
-            const name = screen.querySelector('[data-name]').value.trim(), code = digits(number.value);
-            if (!name) { alert.textContent = 'اكتب اسم الطفل.'; return; }
-            if (!validCode(code)) { alert.textContent = 'تحقق من رقم الطفل: ستة أرقام كما أرسلها المعالج.'; return; }
-            if (!navigator.onLine) { alert.textContent = 'تحتاج اتصالاً بالإنترنت لأول دخول.'; return; }
+            const code = keyIn(box.value);
+            if (!code) { alert.textContent = 'ألصقوا الرابط كاملاً كما وصلكم.'; box.focus(); return; }
+            if (!navigator.onLine) { alert.textContent = 'تحتاجون إلى الإنترنت لأول دخول.'; return; }
             enter.disabled = true; enter.textContent = 'جارٍ الدخول…';
-            try {
-                const child = await root.SpeechSync.joinChild(name, code);
-                if (!(child.apps || []).includes(HOME)) throw Error('هذا الطفل غير مضاف إلى هذا التطبيق بعد. اطلب من المعالج إضافته.');
-                if (expired(child)) throw Error(ENDED);
-                write({ mode: 'parent', child: { id: child.id, name: child.name, code: child.code, apps: child.apps || [], until: child.until || null, gender: child.gender || '', birth: child.birth || '', group: child.group || '' } });
-                root.SuiteChild?.learn([child]); root.SuiteChild?.check();
-                try { sessionStorage.setItem(WELCOME_KEY, '1'); } catch {}
-                open(true);
-            } catch (error) { alert.textContent = /[؀-ۿ]/.test(error?.message || '') ? error.message : 'الاسم أو الرقم غير صحيح.'; enter.disabled = false; enter.textContent = 'دخول'; }
+            try { await signIn(code); }
+            catch (error) { alert.textContent = /[؀-ۿ]/.test(error?.message || '') ? error.message : 'تعذّر الدخول. أعيدوا المحاولة.'; enter.disabled = false; enter.textContent = 'دخول'; }
         };
-        screen.querySelector('[data-name]').focus();
-        // The parent's personal link (saved by the «تطبيقاتي» page, or #c=&n= on this app's own address): fill in the
-        // name and number and sign in by itself, once per visit. If it fails, the message shows and they can type.
-        let link = null; try { link = JSON.parse(localStorage.getItem('speech-entry-link-v1')); } catch {}
-        const own = new URLSearchParams(location.hash.slice(1));
-        if (/^\d{6}$/.test(own.get('c') || '') && own.get('n')) { link = { code: own.get('c'), name: own.get('n').slice(0, 60) }; history.replaceState(null, '', location.pathname + location.search); }
-        if (link?.name && validCode(link.code) && !sessionStorage.getItem('speech-entry-auto')) {
-            sessionStorage.setItem('speech-entry-auto', '1');
-            screen.querySelector('[data-name]').value = link.name; number.value = link.code.slice(0, 3) + '-' + link.code.slice(3);
-            form.requestSubmit();
-        }
+        // The private link: this app's own address (#k=…), or the one the board on this device was opened with.
+        const code = pending; pending = '';
+        if (code) { box.value = code; form.requestSubmit(); }
+    }
+    let pending = '';
+    const entryOf = child => ({ mode: 'parent', child: { id: child.id, name: child.name, code: child.code, apps: child.apps || [], locked: child.locked || [], paused: !!child.paused, until: child.until || null, gender: child.gender || '', birth: child.birth || '', group: child.group || '' } });
+    async function signIn(code) {
+        const child = await root.SpeechSync.joinChild(code);
+        write(entryOf(child)); try { localStorage.setItem(LINK_KEY, code); } catch {}
+        root.SuiteChild?.learn([child]); root.SuiteChild?.check();
+        if (!shutReason(read().child)) try { sessionStorage.setItem(WELCOME_KEY, '1'); } catch {}
+        open(true);
+    }
+    // «مقفل الآن»: nothing to type. It looks again by itself every 20 seconds, and when the app comes back to the screen.
+    const SHUT = {
+        paused: ['مقفل الآن', 'أقفل أحمد غانم التطبيقات مؤقتاً. كل ما تدرّبتم عليه محفوظ، وستُفتح وحدها حين يعيد فتحها.'],
+        app: ['هذا التطبيق مقفل الآن', 'سيفتحه أحمد غانم حين يحين وقته في خطة طفلكم. باقي تطبيقاتكم تعمل.'],
+        ended: ['انتهت مدة الحساب', 'راسلوا أحمد غانم لتجديدها. كل ما تدرّبتم عليه محفوظ.']
+    };
+    const shutReason = child => child.paused || child.refused ? 'paused' : expired(child) ? 'ended' : !(child.apps || []).includes(HOME) ? 'app' : '';
+    let looking = 0;
+    function shut(reason) {
+        if (screen?.dataset.shut === reason) return;
+        const [head, text] = SHUT[reason];
+        frame(`<span class="speech-entry-shut" aria-hidden="true">${LOCK}</span><p class="speech-entry-hello">${text}</p>
+            <a data-write href="${WHATSAPP}" target="_blank" rel="noopener">واتساب</a><button type="button" data-again>إعادة المحاولة</button><p role="status"></p>
+            <button type="button" data-other>لديّ رابط آخر</button>`, head);
+        screen.dataset.shut = reason; document.querySelectorAll('audio,video').forEach(media => media.pause());
+        const again = screen.querySelector('[data-again]'), say = screen.querySelector('[role=status]');
+        again.onclick = async () => { again.disabled = true; say.textContent = ''; await root.SpeechSync?.run?.(); if (again.isConnected) { again.disabled = false; say.textContent = navigator.onLine ? 'ما زال مقفلاً.' : 'لا يوجد اتصال بالإنترنت.'; } };
+        screen.querySelector('[data-other]').onclick = () => lock();
+        clearInterval(looking); looking = setInterval(() => { if (!screen?.dataset.shut) { clearInterval(looking); return; } if (document.visibilityState === 'visible' && navigator.onLine) root.SpeechSync?.run?.(); }, 20000);
     }
     // While locked, any other window the app opens (e.g. «حسابات الأطفال» on first start) is closed again.
     function closeOthers() { document.querySelectorAll('dialog[open]').forEach(other => { if (other !== screen) other.close(); }); }
@@ -150,24 +163,26 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
         if (!sessionStorage.getItem('speech-entry-reloaded')) { sessionStorage.setItem('speech-entry-reloaded', '1'); location.reload(); }
     }
 
-    const ENDED = 'انتهت مدة حساب الطفل. تواصل مع المعالج لإعادة التفعيل.';
     const expired = child => !!child?.until && Date.parse(child.until) < Date.now();
-    // The clinic's latest details for the parent's child (apps, valid-until date), sent by assets/speech-sync.js.
+    // The clinic's latest details for the parents' child (apps, locks, valid-until date), sent by assets/speech-sync.js.
     function refresh(children) {
         const entry = read(); if (entry?.mode !== 'parent') return;
         const latest = children.find(child => child.id === entry.child.id); if (!latest) return;
-        const wasLocked = expired(entry.child) || !(entry.child.apps || []).includes(HOME);
-        entry.child = { ...entry.child, name: latest.name, apps: latest.apps || [], until: latest.until || null, gender: latest.gender || '', birth: latest.birth || '', group: latest.group || '' }; write(entry);
-        if (wasLocked && !expired(entry.child) && entry.child.apps.includes(HOME)) location.reload();
-        else if (!wasLocked && (expired(entry.child) || !entry.child.apps.includes(HOME))) open(false);
+        const before = shutReason(entry.child), next = entryOf(latest), now = shutReason(next.child); write(next);
+        if (before && !now) location.reload(); else if (now && now !== screen?.dataset.shut) shut(now);
+    }
+    // The database refuses this device: the access is off, or the link was replaced. Kept, so it holds without internet too.
+    function denied() {
+        const entry = read(); if (entry?.mode !== 'parent') return;
+        if (!entry.child.refused) { entry.child.refused = true; write(entry); }
+        shut(entry.child.paused || !expired(entry.child) ? 'paused' : 'ended');
     }
     // ---- Opening the parent's child ----
     // Opens (or adds) the child in this app, links it to the clinic child, then shows the app.
     function open(first) {
         const entry = read(), P = progress(); if (!entry?.child) return;
         document.body.classList.add('speech-parent');
-        if (expired(entry.child)) { lock(ENDED); return; }
-        if (!(entry.child.apps || []).includes(HOME)) { lock('هذا التطبيق غير مفعّل لطفلك. اطلب من المعالج إضافته.'); return; }
+        const reason = shutReason(entry.child); if (reason) { shut(reason); return; }
         root.SpeechSync?.expect(entry.child);
         const same = normalizeName(P?.active?.()?.name) === normalizeName(entry.child.name);
         if (!same && P?.signIn) {
@@ -222,12 +237,14 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
     function init() {
         style();
         if (root.SuiteAccounts) root.SuiteAccounts.only = only;
-        const entry = read();
+        // #k=… on this app's own address: the parents' private link. The key leaves the address bar at once.
+        const own = keyIn(location.hash); if (own) history.replaceState(null, '', location.pathname + location.search);
+        const entry = read(); if (own && entry?.mode !== 'therapist' && (entry?.mode !== 'parent' || localStorage.getItem(LINK_KEY) !== own)) { pending = own; lock(); return; }
         if (!entry) lock();
         else if (entry.mode === 'parent') open(false);
         else if (entry.mode === 'therapist') followHub();
     }
-    root.SpeechEntry = { lock, relock, read, refresh, validCode, checkDigit };
+    root.SpeechEntry = { lock, relock, read, refresh, denied, keyIn, validCode, checkDigit };
     if (typeof document === 'undefined') return;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(globalThis);

@@ -5,7 +5,8 @@
  * - The therapist's devices: one Google sign-in with the clinic account (the cloud button, therapist switch open), once
  *   per device and for every app on the site; a device already signed in (e.g. on the reports page) connects by itself.
  *   No codes and no files (decided 2026-11-26).
- * - Parents' devices: the start screen (assets/speech-entry.js) with the child's name and number.
+ * - Parents' devices: the private link the therapist sent (assets/speech-entry.js); no name, number or password. When the
+ *   therapist switches the access off, the database refuses this device and the app says that it is locked for now.
  * - «حسابات الأطفال»: the clinic's children for this app that are not on this device yet show as ordinary rows; a tap
  *   opens (and adds) the child through the app's own sign-in, linked to the clinic child.
  * - Progress: each linked child's saved record is sent when it changes (at start, every minute, and when the app is
@@ -57,7 +58,7 @@
         root.SpeechEntry?.refresh?.(all);
         // 2026-12-01: keep each clinic child's birth date on this device (the road map's daily training uses the age).
         try { const births = {}; for (const child of all) if (child.birth) births[child.id] = child.birth; localStorage.setItem('speech-child-birth-v1', JSON.stringify(births)); } catch {}
-        sync.children = all.filter(child => !child.removed && (child.apps || []).includes(HOME));
+        sync.children = all.filter(child => !child.removed && [...(child.apps || []), ...(child.locked || [])].includes(HOME)); // locked: only the parents are locked out
         return sync.children;
     }
     const localChildren = () => { const data = read(KEY, null); return (data?.children || []).filter(child => child?.id && child.role !== 'admin' && !data.deletedChildren?.[child.id]); };
@@ -86,8 +87,8 @@
         const kid = root.InterventionGoals?.APP?.progress?.()?.active?.(); if (!kid?.id) return;
         const all = read(USAGE_KEY, {}), mine = ((all[HOME] ||= {})[kid.id] ||= {}), today = dayKey();
         mine[today] = (mine[today] || 0) + 15;
-        // Keep the last 90 days.
-        const oldest = dayKey(new Date(Date.now() - 90 * 864e5)); for (const day of Object.keys(mine)) if (day < oldest) delete mine[day];
+        // Keep a year and a little: the clinic board shows the progress over 3, 6, 9 and 12 months.
+        const oldest = dayKey(new Date(Date.now() - 380 * 864e5)); for (const day of Object.keys(mine)) if (day < oldest) delete mine[day];
         write(USAGE_KEY, all);
     }
     const usageOf = localId => read(USAGE_KEY, {})[HOME]?.[localId] || null;
@@ -144,6 +145,8 @@
         catch (error) {
             const code = String(error?.code || '');
             if (code.includes('permission') && sync.user && !sync.user.isAnonymous) { await signOutOwner(); sync.error = 'هذا الحساب ليس حساب العيادة. سجّل الدخول بحساب العيادة.'; sync.busy = false; paint(); return; }
+            // A parents' device the database refuses: the access was switched off, or the link was replaced.
+            if (sync.user?.isAnonymous && (code.includes('permission') || code === 'not-joined')) root.SpeechEntry?.denied?.();
             sync.error = code === 'not-joined' || code === 'signed-out' ? 'هذا الجهاز غير متصل بالعيادة. سجّل الدخول بحساب العيادة.'
                 : code.includes('permission') ? 'لا يُسمح لهذا الجهاز بهذه البيانات.'
                 : !navigator.onLine || code.includes('unavailable') ? 'لا يوجد اتصال بالإنترنت؛ سيُرسل التقدم لاحقاً.' : 'تعذّرت المزامنة الآن؛ سيُعاد المحاولة.';
@@ -188,29 +191,27 @@
         } catch {}
     }
     function disconnect() { localStorage.removeItem(STATE_KEY); sync.children = []; paint(); }
-    // Parents sign in with the child's name and number (assets/speech-entry.js). The reports page stores a join
-    // ticket under a hash of the two, so only someone who knows both can find it.
-    async function parentKey(name, code) {
-        const bytes = new TextEncoder().encode(normalizeName(name) + '|' + String(code).replace(/\D/g, ''));
-        return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-    async function joinChild(name, code) {
-        const { auth, store, a, db } = await load();
-        // The therapist's own computer (signed in on the reports page): find the child directly.
+    // Parents sign in with the key inside their private link (assets/speech-entry.js): the id of a ticket only the
+    // therapist can make. A key that is wrong, replaced, ended or switched off is refused by the database.
+    async function joinChild(key) {
+        const { auth, store, a, db } = await load(), refused = () => Object.assign(Error('هذا الرابط لا يفتح الآن. ربما أُقفل أو تغيّر. راسلوا المعالج.'), { code: 'refused' });
+        // The therapist's own computer (signed in on the clinic board): find the child directly.
         if (a.currentUser && !a.currentUser.isAnonymous) {
-            const all = (await store.getDocs(store.collection(db, 'children'))).docs.map(entry => ({ id: entry.id, ...entry.data() }));
-            const child = all.find(entry => entry.code === code && normalizeName(entry.name) === normalizeName(name));
-            if (!child) throw Error('الاسم أو الرقم غير صحيح.');
+            const ticket = await store.getDoc(store.doc(db, 'joinCodes', key)), id = ticket.exists() && ticket.data().children?.[0], entry = id && await store.getDoc(store.doc(db, 'children', id)), child = entry && entry.exists() ? { id, ...entry.data() } : null;
+            if (!child) throw refused();
             write(STATE_KEY, { mode: 'owner' }); return child;
         }
-        const user = a.currentUser || (await auth.signInAnonymously(a)).user, key = await parentKey(name, code);
-        const ticket = await store.getDoc(store.doc(db, 'joinCodes', key)).catch(() => null);
-        if (!ticket?.exists()) throw Error('الاسم أو الرقم غير صحيح.');
-        const t = ticket.data(), mine = await store.getDoc(store.doc(db, 'devices', user.uid)).catch(() => null);
-        if (!mine?.exists()) await store.setDoc(store.doc(db, 'devices', user.uid), { code: key, all: t.all, children: t.children, role: t.role, label: 'جهاز الأهل', joined: new Date().toISOString() });
-        else if (!mine.data().all && !(mine.data().children || []).includes(t.children[0])) throw Error('هذا الجهاز مرتبط بطفل آخر. اطلب من المعالج المساعدة.');
-        const child = await store.getDoc(store.doc(db, 'children', t.children[0]));
-        if (!child.exists()) throw Error('الاسم أو الرقم غير صحيح.');
+        let user = a.currentUser || (await auth.signInAnonymously(a)).user;
+        const ticket = await store.getDoc(store.doc(db, 'joinCodes', key)).catch(error => { if (String(error?.code || '').includes('permission')) return null; throw error; });
+        if (!ticket?.exists()) throw refused();
+        const t = ticket.data(), at = () => store.doc(db, 'children', t.children[0]), look = () => store.getDoc(at()).catch(() => null);
+        const join = () => store.setDoc(store.doc(db, 'devices', user.uid), { code: key, all: t.all, children: t.children, role: t.role, label: 'جهاز الأهل', joined: new Date().toISOString() });
+        const mine = await store.getDoc(store.doc(db, 'devices', user.uid)).catch(() => null);
+        if (!mine?.exists()) await join();
+        // The device joined before with a link that was replaced, or for another child: it starts again as a new device.
+        else if (!(mine.data().children || []).includes(t.children[0]) || !(await look())?.exists()) { await auth.signOut(a); user = (await auth.signInAnonymously(a)).user; await join(); }
+        const child = await store.getDoc(at());
+        if (!child.exists()) throw refused();
         write(STATE_KEY, { mode: 'device', label: 'جهاز الأهل', role: 'parents' });
         return { id: child.id, ...child.data() };
     }
@@ -361,7 +362,7 @@
         setInterval(tick, 15000);
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') run(); });
     }
-    root.SpeechSync = { run, join, joinChild, signInOwner, signOutOwner, detect, parentKey, expect, disconnect, state, link, waiting, sync, load };
+    root.SpeechSync = { run, join, joinChild, signInOwner, signOutOwner, detect, expect, disconnect, state, link, waiting, sync, load };
     if (typeof document === 'undefined') return;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(globalThis);
