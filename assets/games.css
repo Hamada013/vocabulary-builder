@@ -92,7 +92,7 @@ body.game-page { margin:0; min-height:100vh; min-height:100dvh; height:auto; ove
 .picture-button.wrong { border-color:#db8b34; background:#fff7e9; }
 .match-source { max-width:210px; margin:1.2rem auto; touch-action:none; cursor:grab; user-select:none; position:relative; z-index:4; border-color:var(--game-blue); box-shadow:0 7px 20px #0284c71a; }
 .match-source img { height:110px; }
-.match-source.dragging { cursor:grabbing; pointer-events:auto; box-shadow:0 14px 30px #0284c733; }
+.match-source.dragging { transition:none!important; /* stays under the finger */ cursor:grabbing; pointer-events:auto; box-shadow:0 14px 30px #0284c733; }
 .memory-board { grid-template-columns:repeat(4,minmax(0,1fr)); max-width:750px; }
 .memory-board.two-columns { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:420px; }
 .memory-board .picture-button { min-height:clamp(110px,20vw,180px); padding:.5rem; }

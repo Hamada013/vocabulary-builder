@@ -143,7 +143,7 @@ html.suite-parent a[href$="report.html"], body.speech-parent a[href$="report.htm
 #automation-dialog .route-switch[aria-pressed=true]{background:#16a34a}
 #automation-dialog .route-switch[aria-pressed=true] i{transform:translateX(-22px)}
 #automation-dialog .route-switch:focus-visible{outline:3px solid #0284c7;outline-offset:3px}
-#automation-dialog .route-actions{display:grid;gap:6px;margin-top:16px}
+#automation-dialog .route-actions{display:grid;gap:6px;justify-content:stretch;margin-top:16px}
 #automation-dialog #start-plan{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;border:0;border-radius:18px;background:#16a34a;color:#fff;font:900 20px Cairo,sans-serif;cursor:pointer;box-shadow:0 5px 0 #15803d}
 #automation-dialog #start-plan svg{width:24px;height:24px;fill:currentColor}
 #automation-dialog #start-plan:active{transform:translateY(3px);box-shadow:0 2px 0 #15803d}
