@@ -23,6 +23,7 @@
         sound: svg('<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>'),
         house: svg('<path d="M4 11 12 5l8 6v8.5H4z"/><path d="M9.5 19.5V15a2.5 2.5 0 0 1 5 0v4.5"/>'),
         star: svg('<path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z"/>'),
+        report: svg('<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9.5 18v-3M12.5 18v-6M15.5 18v-4"/>'),
         wind: svg('<path d="M3 9h11a3 3 0 1 0-3-3"/><path d="M3 15h15a3 3 0 1 1-3 3"/><path d="M3 12h7"/>'),
         book: svg('<path d="M4 5.5A2 2 0 0 1 6 4h13v14H6a2 2 0 0 0-2 2z"/><path d="M4 20V5.5M8 8h7"/>'),
         lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
@@ -138,7 +139,7 @@
         const anchor = cfg.card ? one(cfg.card) : document.querySelector('a[href^="mailto:slp.ahmadghanem"]')?.closest('footer,p,div,section');
         if (!anchor) return;
         const box = document.createElement('section'); box.className = 'suite-card'; box.dir = 'rtl'; box.setAttribute('aria-label', 'المعالج');
-        box.innerHTML = `<p class="suite-card-name" dir="ltr">SLP. AhmadGhanem<small>Speech-language therapist</small></p>
+        box.innerHTML = `<p class="suite-card-name" dir="rtl">اختصاصي الكلام واللغة<br>أحمد غانم</p>
             <a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener" aria-label="واتساب +963 988 451 245" title="واتساب">${ICON.chat}</a>
             <a href="${SITE}" target="_blank" rel="noopener" aria-label="الموقع ahmadghanem-slp.pages.dev" title="الموقع">${ICON.globe}</a>`;
         if (cfg.cardInside !== undefined) anchor.append(box); else anchor.before(box);
