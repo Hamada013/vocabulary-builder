@@ -5,7 +5,7 @@
     <script src="assets/entry-guard.js" data-app="voc"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <script src="assets/suite-child.js"></script>
-    <title>خريطة الطريق - كلمة</title>
+    <title>الدروس - كلمة</title>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0284c7">
     <meta name="mobile-web-app-capable" content="yes">
@@ -19,28 +19,27 @@
     <script defer src="assets/pwa.js"></script>
     <script defer src="assets/game-data.js"></script>
     <script defer src="assets/progress.js"></script>
-    <script defer src="assets/word-levels.js"></script>
     <script defer src="assets/intervention-goals.js"></script>
     <link rel="stylesheet" href="assets/flow-ui.css">
     <script defer src="assets/flow-ui.js"></script>
     <script defer src="assets/accounts.js"></script>
     <link rel="stylesheet" href="assets/road-map.css">
     <script defer src="assets/home-ideas.js"></script>
-    <script defer src="assets/road-map.js"></script>
+    <script defer src="assets/child-voice.js"></script>
+    <script defer src="assets/prompts.js"></script>
+    <script defer src="assets/plan-auto.js"></script>
+    <script defer src="assets/lessons-data.js"></script>
+    <link rel="stylesheet" href="assets/lessons.css">
+    <script defer src="assets/lessons.js"></script>
 <link rel="stylesheet" href="assets/fun-things.css"><link rel="stylesheet" href="assets/fun-transitions.css"><script defer src="assets/fun-things.js"></script><script defer src="assets/fun-transitions.js"></script><script defer src="assets/fun-visitors.js" data-calm=".road-body"></script>
 <link rel="stylesheet" href="assets/suite-motion.css"><script defer src="assets/suite-motion.js"></script>
 </head>
 <body class="road-body">
-    <header class="road-top">
+    <header id="road-top" class="road-top">
         <a class="road-home" href="index.html" aria-label="الرئيسية" title="الرئيسية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg></a>
-        <div class="road-who"><span id="road-avatar" class="road-avatar" aria-hidden="true"></span><div><small>طريق</small><strong id="road-child">…</strong></div></div>
+        <div class="road-who"><span id="road-avatar" class="road-avatar" aria-hidden="true"></span><div><small>دروس</small><strong id="road-child">…</strong></div></div>
     </header>
-    <main class="road-main">
-        <section id="view-map" aria-label="خريطة الطريق">
-            <div id="road-path" class="road-path"></div>
-            <p id="road-empty" class="today-empty" hidden>الطريق فاضي.</p>
-        </section>
-    </main>
-    <dialog id="road-sheet" class="road-sheet" dir="rtl"><div class="road-sheet-body"></div><button type="button" class="road-sheet-close" data-close>تم</button></dialog>
+    <header id="top" class="top" hidden><button id="back" class="ic" aria-label="رجوع"></button><ol id="steps" class="steps" aria-label="ألعاب اليوم"></ol><button id="again" class="ic" aria-label="سماع السؤال مرة ثانية"></button></header>
+    <main id="main"></main>
 </body>
 </html>

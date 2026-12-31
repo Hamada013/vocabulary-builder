@@ -159,7 +159,7 @@
         if (reportPage !== reportDialog) document.title = `${model.title} - ملخص التقدم`;
     }
     // ---- 2026-12-01: goals achieved, a clear progress chart and the day-by-day log ----
-    const GAME_NAMES = { where: 'وين؟', matching: 'المطابقة', memory: 'الذاكرة', test: 'اختبار الفهم', rapid: 'اختبار التسمية', workplace: 'مساحة العمل' };
+    const GAME_NAMES = { lesson: 'الدروس', where: 'وين؟', matching: 'المطابقة', memory: 'الذاكرة', test: 'اختبار الفهم', rapid: 'اختبار التسمية', workplace: 'مساحة العمل' };
     const section = (title, html, cls) => { const box = document.createElement('section'); box.className = `report-extra ${cls}`; box.innerHTML = `<h3>${title}</h3>${html}`; return box; };
     function achievedGoals() {
         const G = root.InterventionGoals; if (!G || !P.active()) return [];

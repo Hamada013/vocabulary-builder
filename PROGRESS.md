@@ -65,11 +65,12 @@ The report's collapsed category details contain grouped bars (baby blue comprehe
 
 The trash button toggles a temporary red edit mode. Only filled cards wiggle; pressing a card empties that slot without sound or a dialog. Empty slots do nothing while the mode is active. Toggle the trash button or press Escape to finish; clearing the last card also ends the mode. Leaving the workplace, changing profiles, or starting practice/testing exits it. Deleted card assignments are saved, while delete mode itself is not restored after reload. Reduced-motion preferences keep the red borders without the wiggle. Run `npm run test:delete:browser`, with `APP_ENGINE=webkit` for WebKit. The matching local `assets/delete-mode.css` in VOC and SENB is intentionally identical.
 
-## Road map and today's training (2026-12-01)
+## Lessons: the road map and today's training (2026-12-31, replaces the goal-based road of 2026-12-01)
 
-- `roadmap.html` (`assets/road-map.js` / `.css`), footer tabs «الخريطة» and «اليوم». The road is a path of training days. Each day practises the current station: one short-term goal of the child's plan (or the ready plan for the account level: سهل→بداية, متوسط→متوسط, متقدم→متقدم). A station gets its star at 80%.
-- Cards per game follow the account level (2 / 4 / 6) in every game of the day (one `VocProgress.startPlan` template). The child's age (birth date from the reports page, kept by `speech-sync.js` in `speech-child-birth-v1`) sets how many games a day: under 3 → 2, 3–4 → 3, 5+ → all.
-- After every 4 training days comes a review: comprehension and naming tests only, with all their words. Words missed there come back as the next day («نعيد»).
-- Parents see the path and stars only. The old word-levels window in the workplace was removed; the road map still uses `word-levels.js` to choose words.
-- After any game (route or alone) the missed cards come back at once in a short unscored repeat round of the same game.
-- The report adds goals achieved, a day-by-day chart (comprehension and naming, 80% line) and a day log with who ran each day (`session.by`).
+- `roadmap.html` (`assets/lessons.js` / `.css`, data in `assets/lessons-data.js`), footer tabs «الخريطة» and «اليوم» (`#today` starts the next day at once). 26 / 32 / 28 lessons of 4 / 6 / 8 words by the account level. A lesson is four days (meet, play, think, remember); one review day after every six lessons.
+- The level picks the words and the games. Age only suggests a level, and only the therapist sees that line.
+- Parents open the next day and finished days; the therapist opens any lesson, and the child goes on from there. A lesson with fewer than four pictures is skipped.
+- Saved in `roadmap.lessons` = `{ done, score, miss }`; each finished day is also added to `roadmap.list` for the clinic board and the parents' message. First answers are saved as sessions with source `lesson`: practice on days 1 to 3, a test on day 4 and reviews. Naming is marked only by the therapist. A lesson gets its star at 80%.
+- `assets/hidden-words.js` lists cards that are kept but not shown (repeated names, words that do not suit children, old pictures without a replacement). Child records for them stay.
+- The goals plan stays as it was and is filled by the lesson sessions. «أهداف اليوم» was removed: the lesson of the day takes its place.
+- Before publishing: `node tests/lessons.cjs --publish` (every question has a recording, every lesson its pictures) and `node tests/lessons-browser.cjs chromium|webkit part/of`.

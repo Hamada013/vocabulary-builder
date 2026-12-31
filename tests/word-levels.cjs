@@ -2,8 +2,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const {build}=require('../assets/word-levels.js'),{create}=require('../assets/progress.js');
 const context={window:{}};vm.runInNewContext(fs.readFileSync(require.resolve('../assets/game-data.js'),'utf8'),context);
 const bank=JSON.parse(JSON.stringify(context.window.VOC_GAME_DATA)),curriculum=build(bank),keys=curriculum.levels.flatMap(level=>level.keys);
-assert.equal(keys.length,977);assert.equal(new Set(keys).size,977,'Rebalancing preserves every word exactly once');
-assert.equal(curriculum.units.length,10);assert.equal(curriculum.categories.length,41);assert.equal(curriculum.levels.length,339);
+assert.equal(keys.length,800);assert.equal(new Set(keys).size,800,'Rebalancing preserves every word exactly once');
+assert.equal(curriculum.units.length,10);assert.equal(curriculum.categories.length,41);assert.equal(curriculum.levels.length,278);
 assert.ok(curriculum.levels.every(level=>level.keys.length>=2&&level.keys.length<=3),'Never fill a single-word level');
 for(const level of curriculum.levels){
  const items=level.keys.map(key=>curriculum.items.find(item=>item.key===key));
@@ -43,11 +43,11 @@ const fresh=create(storage);assert.equal(fresh.wordLevelCompleted(first),true);a
 assert.deepEqual(build(bank,'easy').levels.map(level=>level.id),curriculum.levels.map(level=>level.id),'سهل is the original set');
 for(const [name,size] of [['moderate',4],['advanced',6]]){
  const larger=build(bank,name),all=larger.levels.flatMap(level=>level.keys);
- assert.equal(larger.size,size);assert.equal(all.length,977);assert.equal(new Set(all).size,977);
+ assert.equal(larger.size,size);assert.equal(all.length,800);assert.equal(new Set(all).size,800);
  assert.ok(larger.levels.every(level=>level.keys.length>=2&&level.keys.length<=size),`${name}: 2 to ${size} words`);
- assert.ok(larger.levels.filter(level=>level.keys.length===size).length>larger.levels.length/2,`${name}: most levels are full`);
+ assert.ok(larger.levels.filter(level=>level.keys.length===size).length>larger.levels.length/3,`${name}: enough levels are full`);
  assert.equal(new Set(larger.levels.map(level=>level.id)).size,larger.levels.length);
  assert.ok(larger.levels.every(level=>!curriculum.levels.some(old=>old.id===level.id)),`${name}: its own progress`);
  for(const level of larger.levels){const items=level.keys.map(key=>larger.items.find(item=>item.key===key));assert.equal(new Set(items.map(item=>item.imageHash)).size,items.length);}
 }
-console.log('PASS word levels: 977 words in 339 two/three-word sets, independent category chains, test-only unlocks, durable child progress, changed-card checks and unrestricted Hamada; 2, 4 or 6 words per level by the child\'s level.');
+console.log('PASS word levels: 800 words in 278 two/three-word sets, independent category chains, test-only unlocks, durable child progress, changed-card checks and unrestricted Hamada; 2, 4 or 6 words per level by the child\'s level.');

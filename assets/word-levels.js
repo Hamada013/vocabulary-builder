@@ -28,7 +28,7 @@
  const SIZES={easy:2,moderate:4,advanced:6};
  function build(bank,size=2) {
   size=[2,4,6].includes(size)?size:SIZES[size]||2;
-  const items=bank.categories.flatMap(category=>category.items),used=new Set(),levels=[],units=[],categories=[];
+  const items=bank.categories.flatMap(category=>category.items).filter(item=>!item.hidden),used=new Set(),levels=[],units=[],categories=[];
   const distinct=(a,b)=>normalize(a.name)!==normalize(b.name)&&a.imageHash!==b.imageHash;
   // Level sizes for a category: سهل keeps 2–3 words (a four-word remainder as 2+2); larger levels split
   // the words as evenly as possible into levels of at most `size`, never leaving a one-word level.
@@ -81,9 +81,9 @@
      ||(name==='ماء'?items.find(item=>item.catId===8&&item.name==='كاسة مي'):null));
     add(unit,label,pool,'beginnings');
    }
-   for(const id of categoryIds){const source=bank.categories.find(entry=>entry.id===id);if(source)add(unit,source.name,source.items,String(id));}
+   for(const id of categoryIds){const source=bank.categories.find(entry=>entry.id===id);if(source)add(unit,source.name,source.items.filter(item=>!item.hidden),String(id));}
   }
-  for(const source of bank.categories){const remaining=source.items.filter(item=>!used.has(item.key));add(units.at(-1),source.name,remaining,String(source.id));}
+  for(const source of bank.categories){const remaining=source.items.filter(item=>!item.hidden&&!used.has(item.key));add(units.at(-1),source.name,remaining,String(source.id));}
   const beginnings=categories.find(entry=>entry.id==='beginnings');if(beginnings)beginnings.title='أول كلماتي';
   return {version:2,size,units:units.filter(unit=>unit.levels.length),categories,levels,items};
  }

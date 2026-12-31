@@ -16,6 +16,7 @@ function mediaFiles(){
   const files=[];
   for(let category=1;category<=40;category++)for(const [kind,ext]of [['images','webp'],['sounds','m4a']])
    files.push(...fs.readdirSync(path.join(ROOT,kind,String(category))).filter(name=>new RegExp(`^\\d+\\.${ext}$`).test(name)).sort().map(name=>`${kind}/${category}/${name}`));
+  files.push(...walk('images/lessons'),...walk('sounds/lessons'));
   return files;
  }
  if(MODULE==='senb')return [...walk('images'),...walk('sounds')].filter(file=>/\.(webp|png|m4a)$/.test(file)).sort();

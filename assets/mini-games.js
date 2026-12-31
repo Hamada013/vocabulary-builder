@@ -274,8 +274,8 @@
             const host = $('#mini-sources'); host.replaceChildren();
             // Workplace cards reach this game through the automatic route; here the child just picks a category.
             for (const category of data.categories) {
-                if (!category.items.length) continue;
-                host.append(sourceTile(category.name, category.items, () => start(shuffle(category.items).slice(0, 4))));
+                const shown = category.items.filter(item => !item.hidden); if (!shown.length) continue;
+                host.append(sourceTile(category.name, shown, () => start(shuffle(shown).slice(0, 4))));
             }
             show('choose');
         }

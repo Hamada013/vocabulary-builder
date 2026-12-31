@@ -239,7 +239,7 @@
     function filteredItems() {
         const query = M.normalize($('#word-search').value.trim());
         return (query ? items.filter(item => M.normalize(item.name).includes(query))
-            : bank.categories.find(category => String(category.id) === categoryId).items).filter(item => inLibrary(item));
+            : bank.categories.find(category => String(category.id) === categoryId).items).filter(item => !item.hidden && inLibrary(item));
     }
     function refreshSelection() {
         selected = new Set([...selected].filter(key => inLibrary(key)));
