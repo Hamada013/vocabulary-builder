@@ -16,6 +16,9 @@
             : domain === 'expressive' ? [6, 4, 2].indexOf(settings.duration) : -1;
         return difficulties[index] || null;
     }
+    // The app's language (lang.js). English keeps its own evidence beside the Arabic one: word and level ids start with «en:», sessions
+    // carry lang, and the plan and the road are saved in child.en. Records without a language are Arabic.
+    const EN = root.AppLang?.lang === 'en', own = id => EN ? `en:${id}` : id, langOf = entry => entry?.lang || 'ar', LANG = EN ? 'en' : 'ar';
     function create(storage, onError = () => {}) {
         const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -39,7 +42,7 @@
                 const before = baseline.children.find(saved => saved.id === child.id);
                 let saved = merged.children.find(entry => entry.id === child.id);
                 if (!saved) { merged.children.push(clone(child)); continue; }
-                for (const field of ['name', 'level', 'role', 'created', 'apps', 'words', 'workspace', 'plan', 'sessions', 'homeLesson', 'wordLevels', 'intervention', 'roadmap']) {
+                for (const field of ['name', 'level', 'role', 'created', 'apps', 'words', 'workspace', 'plan', 'sessions', 'homeLesson', 'wordLevels', 'intervention', 'roadmap', 'en']) {
                     if (same(child[field], before?.[field])) continue;
                     if (field === 'apps') { saved.apps = { ...saved.apps, ...Object.fromEntries(Object.entries(child.apps || {}).filter(([, value]) => value === true)) }; }
                     else if (field === 'words') {
@@ -62,6 +65,9 @@
                             if (!prior || prior.partial && (!session.partial || session.records.length > prior.records.length)) sessions.set(session.id, clone(session));
                         }
                         saved.sessions = [...sessions.values()];
+                    } else if (field === 'en') {
+                        saved.en ||= {};
+                        for (const [part, value] of Object.entries(child.en || {})) if (!same(value, before?.en?.[part])) saved.en[part] = clone(value);
                     } else saved[field] = clone(child[field]);
                 }
             }
@@ -93,7 +99,7 @@
         const therapist = () => { try { return root.localStorage?.getItem(THERAPIST) === 'on' || root.sessionStorage?.getItem(THERAPIST) === 'on'; } catch { return false; } };
         const key = item => typeof item === 'string' ? item : `${item.catId}_${item.id}`;
         const mastered = (item, domain) => {
-            const word = !isAdmin() && active()?.words[key(item)];
+            const word = !isAdmin() && active()?.words[own(key(item))];
             const passed = skill => difficulties.every(level => word?.[skill]?.levels?.[level] === true);
             return domain ? ['receptive', 'expressive'].includes(domain) && passed(domain) : passed('receptive') && passed('expressive');
         };
@@ -101,13 +107,13 @@
             ? mastered(item, domain) : !mastered(item, learningDomain);
         const sameKeys = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');
         const wordLevelCompleted = level => {
-            const saved = active()?.wordLevels?.[level?.id];
+            const saved = active()?.wordLevels?.[own(level?.id)];
             return !isAdmin() && saved?.completed === true && sameKeys(saved.keys, level?.keys);
         };
         const wordLevelUnlocked = level => {
             if (!level || !active()) return false;
             if (isAdmin() || therapist() || !level.previousId) return true;
-            const previous = active().wordLevels?.[level.previousId];
+            const previous = active().wordLevels?.[own(level.previousId)];
             return previous?.completed === true && sameKeys(previous.keys, level.previousKeys);
         };
         function completeWordLevel(level, records, completed = false) {
@@ -117,7 +123,7 @@
             if (!Array.isArray(records) || !records.length || records.some(record => !level.keys.includes(record.key) || record.correct !== true)
                 || !level.keys.every(key => records.some(record => record.key === key))) return false;
             active().wordLevels ||= {};
-            active().wordLevels[level.id] = { completed: true, keys: [...level.keys], categoryId: level.categoryId, date: new Date().toISOString() };
+            active().wordLevels[own(level.id)] = { completed: true, keys: [...level.keys], categoryId: level.categoryId, date: new Date().toISOString() };
             return persist();
         }
         // The child's level picks the number of pictures (2 / 4 / 6) and the naming time (6 / 4 / 2 s).
@@ -153,7 +159,7 @@
             const groups = new Map();
             for (const entry of records) { const k = key(entry.key); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(entry.correct === true); }
             for (const [k, results] of groups) {
-                const word = active().words[k] ||= {};
+                const word = active().words[own(k)] ||= {};
                 const correct = results.filter(Boolean).length;
                 const levels = { ...word[domain]?.levels };
                 if (difficulties.includes(difficulty) && correct === results.length) levels[difficulty] = true;
@@ -166,7 +172,7 @@
             const child = active();
             if (!child || !session.id) return;
             const index = child.sessions.findIndex(saved => saved.id === session.id);
-            const entry = { ...session, date: session.date || new Date().toISOString(), records: (session.records || []).map(record => ({ ...record })) };
+            const entry = { ...session, date: session.date || new Date().toISOString(), records: (session.records || []).map(record => ({ ...record })), ...(EN ? { lang: 'en' } : {}) };
             // 2026-12-01: who ran it, for the day-by-day report (parents signed in with name + number, else the therapist).
             if (!entry.by) { let mode = null; try { mode = JSON.parse(root.localStorage?.getItem('speech-entry-v1'))?.mode; } catch {} entry.by = mode === 'parent' ? 'parents' : 'therapist'; }
             if (index < 0) child.sessions.push(entry);
@@ -189,10 +195,11 @@
                 const batches = mode === 'memory' ? Array.from({ length: Math.ceil(keys.length / level) }, (_, i) => keys.slice(i * level, (i + 1) * level)) : [keys];
                 for (const pool of batches) rounds.push({ mode, keys: pool, settings: { level, length: keys.length, duration: [6, 4, 2][Math.max(0, rank)], labels: false, sound: mode !== 'rapid', fixedPool: true } });
             }
-            active().plan = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, difficulty, keys, rounds, position: 0, ...(options.back ? { back: options.back } : {}) }; persist(); return active().plan;
+            active().plan = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, difficulty, keys, rounds, position: 0, ...(EN ? { lang: 'en' } : {}), ...(options.back ? { back: options.back } : {}) }; persist(); return active().plan;
         }
         const currentRound = () => {
             const plan = active()?.plan;
+            if (plan && langOf(plan) !== LANG) { active().plan = null; persist(); return null; } // a route started in the other language
             // A round for a game that no longer exists (e.g. اكشف الصورة) is skipped.
             if (plan?.rounds) { const from = plan.position; while (plan.rounds[plan.position] && !modes.includes(plan.rounds[plan.position].mode)) plan.position++; if (plan.position !== from) persist(); }
             return plan?.rounds?.[plan.position] || null;
@@ -210,11 +217,11 @@
             persist(); return currentRound();
         }
         return { key, active, isAdmin, therapist, mastered,
-            intervention: () => clone(active()?.intervention || null),
-            saveIntervention: plan => { if (!active()) return false; active().intervention = clone(plan); return persist(); },
+            intervention: () => clone((EN ? active()?.en?.intervention : active()?.intervention) || null),
+            saveIntervention: plan => { if (!active()) return false; if (EN) active().en = { ...active().en, intervention: clone(plan) }; else active().intervention = clone(plan); return persist(); },
             // 2026-12-01: the road map's own small record (times each station was played, and the day-by-day log).
-            roadmap: () => clone(active()?.roadmap || { plays: {}, days: {} }),
-            saveRoadmap: map => { if (!active()) return false; active().roadmap = clone(map); return persist(); }, inLibrary, assessmentDifficulty, wordLevelCompleted, wordLevelUnlocked, completeWordLevel, signIn, record, logSession, startPlan, currentRound, advancePlan, storageOK: () => storageOK,
+            roadmap: () => clone((EN ? active()?.en?.roadmap : active()?.roadmap) || { plays: {}, days: {} }),
+            saveRoadmap: map => { if (!active()) return false; if (EN) active().en = { ...active().en, roadmap: clone(map) }; else active().roadmap = clone(map); return persist(); }, inLibrary, assessmentDifficulty, wordLevelCompleted, wordLevelUnlocked, completeWordLevel, signIn, record, logSession, startPlan, currentRound, advancePlan, storageOK: () => storageOK,
             children: () => data.children.map(({ id, name, role, level }) => ({ id, name, role, level: LEVEL_NAMES[level] ? level : 'easy' })),
             level, setLevel, rename, LEVEL_NAMES,
             reportChildren: id => {
@@ -222,9 +229,9 @@
                 if (!isAdmin()) id = active().id;
                 let children = data.children;
                 try { const latest = JSON.parse(storage.getItem(STORAGE)); if (Array.isArray(latest?.children)) children = latest.children; } catch {}
-                return children.filter(child => child.role !== 'admin' && child.name?.toLocaleLowerCase() !== 'hamada' && (!id || child.id === id)).map(child => JSON.parse(JSON.stringify({ ...child, sessions: Array.isArray(child.sessions) ? child.sessions : data.children.find(saved => saved.id === child.id)?.sessions || [] })));
+                return children.filter(child => child.role !== 'admin' && child.name?.toLocaleLowerCase() !== 'hamada' && (!id || child.id === id)).map(child => JSON.parse(JSON.stringify({ ...child, sessions: Array.isArray(child.sessions) ? child.sessions : data.children.find(saved => saved.id === child.id)?.sessions || [] }))).map(child => ({ ...child, sessions: child.sessions.filter(session => langOf(session) === LANG) }));
             },
-            scope: name => active() ? `${name}-child-${active().id}${data.accountResets?.[active().id]?`-reset-${data.accountResets[active().id]}`:''}` : name,
+            scope: name => active() ? `${name}-child-${active().id}${data.accountResets?.[active().id]?`-reset-${data.accountResets[active().id]}`:''}${EN?'-en':''}` : name,
             saveWorkspace: workspace => { if (active()) { active().workspace = workspace; persist(); } },
             cancelPlan: () => { if (active()) { active().plan = null; persist(); } },
             planURL: () => currentRound() ? `${currentRound().mode}.html?plan=1` : (active()?.homeLesson?.back && !active()?.plan ? active().homeLesson.back : 'index.html?workplace=1') };

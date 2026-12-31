@@ -13,8 +13,9 @@
   const C = root.VOC_LESSONS, P = root.VocProgress, V = root.VocPrompts, $ = s => document.querySelector(s), main = $('#main');
   if (!main) return;
   const I = { back: '<path d="m9 5 7 7-7 7"/>', ear: '<path d="M4 9.500v5h3.500L13 19V5L7.500 9.500z"/><path d="M16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>', ok: '<path d="m5 12.500 4.500 4.500L19 7.500"/>', no: '<path d="m7 7 10 10M17 7 7 17"/>', next: '<path d="m15 5-7 7 7 7"/>', play: '<path fill="currentColor" d="M8 5.500v13l10.500-6.500z"/>', star: '<path fill="currentColor" d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z"/>' };
+  if (root.AppLang?.lang === 'en') [I.back, I.next] = [I.next, I.back]; // arrows follow the reading direction
   const svg = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
-  const pic = p => p, snd = s => s, prompt = n => `sounds/prompts/${V.fileOf(n)}.m4a`, escape = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pic = p => p, snd = s => s, prompt = n => V.url ? V.url(n) : `sounds/prompts/${V.fileOf(n)}.m4a`, label = w => w.e || w.n /* the word as shown: English when the app is in English (lang-en.js); n stays its identity */, escape = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const shuffle = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; }, img = (p, c = '') => `<img src="${pic(p)}" alt="" class="${c}" draggable="false">`;
   const entry = (() => { try { return JSON.parse(localStorage.getItem('speech-entry-v1')); } catch { return null; } })(), parent = entry?.mode === 'parent', therapist = () => !parent && !!P.therapist?.();
   const LEVEL = { easy: 1, moderate: 2, advanced: 3 }, NAME = ['easy', 'moderate', 'advanced'], LABEL = ['سهل', 'متوسط', 'متقدم'];
@@ -71,7 +72,7 @@
   }
   function parentsCard() {
     const day = read().list.filter(d => d.done).at(-1); if (!day || String(day.done).slice(0, 10) !== new Date().toISOString().slice(0, 10)) return;
-    const bank = new Map(root.VOC_GAME_DATA.categories.flatMap(c => c.items).map(i => [i.key, i.name])), title = k => all.find(w => w.k === k)?.n || bank.get(k), items = day.keys.map(key => ({ key, title: title(key) })).filter(i => i.title);
+    const bank = new Map(root.VOC_GAME_DATA.categories.flatMap(c => c.items).map(i => [i.key, i.name])), title = k => label(all.find(w => w.k === k) || { n: bank.get(k) }), items = day.keys.map(key => ({ key, title: title(key) })).filter(i => i.title);
     const message = root.HomeIdeas.message({ name: P.active()?.name || '', goalId: null, items, missed: items.filter(i => day.wrong?.includes(i.key)).map(i => i.title), spoken: day.games?.includes('rapid'), turn: read().list.length });
     const card = document.createElement('details'); card.className = 'road-parents'; card.innerHTML = '<summary>رسالة الأهل لليوم</summary><textarea dir="rtl" rows="9" aria-label="رسالة الأهل، يمكنك تعديلها قبل الإرسال"></textarea><div><button type="button" data-share>مشاركة</button><button type="button" data-copy>نسخ</button></div>';
     const input = card.querySelector('textarea'), sent = () => root.SuiteChild?.sentHome?.('voc', P.active()?.id, input.value); input.value = message;
@@ -91,7 +92,7 @@
   }
   const base = f => f.replace(/\d/, '');
   function plan(l, i, d) { const x = C.levels[l][i]; return [...(d === 2 || d === 3 ? ['warm'] : []), ...C.DAYS[l][d - 1], ...(d === 4 ? ['warm'] : [])].map(s => s === 'shadow' && (!x.g || drawn(x.w).filter(w => !w.scene).length < 3) ? 'gone' : s); }
-  const strip = (ws, full) => `<div class="strip">${ws.map((w, k) => `<button class="word" data-w="${k}">${w.p ? img(w.p) : '<span class="none">الصورة قريباً</span>'}${w.n}</button>`).join('')}</div>`, hearWord = (b, ws) => { const w = ws[b.dataset.w]; if (w?.s) play(snd(w.s)); };
+  const strip = (ws, full) => `<div class="strip">${ws.map((w, k) => `<button class="word" data-w="${k}">${w.p ? img(w.p) : '<span class="none">الصورة قريباً</span>'}${label(w)}</button>`).join('')}</div>`, hearWord = (b, ws) => { const w = ws[b.dataset.w]; if (w?.s) play(snd(w.s)); };
   function lesson(l, i) {
     const x = C.levels[l][i], s = read().lessons, names = ['منتعرّف', 'منلعب', 'منفكّر', 'منتذكّر'];
     page(`<h1>${x.t}</h1>${strip(x.w)}<div class="days">${names.map((t, k) => { const pos = `${l}-${i}-${k + 1}`; return `<button class="day${s.done[pos] ? ' on' : ''}${nextOf(l, s) === pos ? ' here' : ''}" data-day="${k + 1}"${ready(x) && open(l, i, k + 1) ? '' : ' disabled'}><b>اليوم ${k + 1}: ${t}${s.done[pos] ? svg('ok') : ''}</b><span>${plan(l, i, k + 1).map(q => C.STATION[base(q)]).join('، ')}</span></button>`; }).join('')}</div>`, 'lesson');
@@ -127,7 +128,7 @@
   function choose(ctx, { html = '', opts, right, line: text, speak = [], end = [], cls = '', log = null }) {
     return new Promise(done => {
       if (!ctx.alive()) return;
-      main.innerHTML = say(text) + html + `<div class="cards n${opts.length} ${cls}" style="--n:${opts.length}">${opts.map((o, k) => `<button class="card enter" style="--w:${k * 45}ms" data-k="${k}" aria-label="${o.label || o.n}"${o === right ? ' data-ok' : ''}>${img(o.p)}</button>`).join('')}</div>`;
+      main.innerHTML = say(text) + html + `<div class="cards n${opts.length} ${cls}" style="--n:${opts.length}">${opts.map((o, k) => `<button class="card enter" style="--w:${k * 45}ms" data-k="${k}" aria-label="${o.label || label(o)}"${o === right ? ' data-ok' : ''}>${img(o.p)}</button>`).join('')}</div>`;
       const ask = () => play(line(text), ...speak.map(s => typeof s === 'function' ? s() : s)); repeat = ask; ask(); let miss = 0, over = false;
       main.onclick = async e => { const b = e.target.closest('.card[data-k]'); if (!b || over) return; const o = opts[b.dataset.k];
         if (o === right) { over = true; if (log) ctx.note('receptive', log, !miss); b.classList.remove('enter'); b.classList.add('ok'); b.insertAdjacentHTML('beforeend', `<span class="tick">${svg('ok')}</span>`); main.querySelectorAll('.card').forEach(c => c === b || c.classList.add('off')); await play(...(end.length ? end.map(s => typeof s === 'function' ? s() : s) : [right.s !== undefined && right.n ? name(right) : null]), miss ? null : Math.random() < .4 ? praise() : null); await wait(bye); done(!miss); }
@@ -149,15 +150,15 @@
     async meet(ctx) {
       const total = ctx.ws.length + 1;
       for (const [k, w] of ctx.ws.entries()) await new Promise(done => { if (!ctx.alive()) return; ctx.bar(k / total);
-        main.innerHTML = `<button class="hero enter" aria-label="${w.n}">${img(w.p)}</button><p class="name">${w.n}</p><button class="ic big" data-ok aria-label="التالي">${svg('next')}</button>`;
+        main.innerHTML = `<button class="hero enter" aria-label="${label(w)}">${img(w.p)}</button><p class="name">${label(w)}</p><button class="ic big" data-ok aria-label="التالي">${svg('next')}</button>`;
         const hear = () => play(name(w), 900, name(w), 900, name(w)); repeat = hear; hear(); main.onclick = e => { if (e.target.closest('.hero')) hear(); else if (e.target.closest('.big')) done(); }; });
       await new Promise(done => { if (!ctx.alive()) return; ctx.bar(ctx.ws.length / total); const left = new Set(ctx.ws.keys());
-        main.innerHTML = `<div class="cards n${ctx.ws.length}" style="--n:${Math.min(4, ctx.ws.length)}">${ctx.ws.map((w, k) => `<button class="card enter" style="--w:${k * 45}ms" data-k="${k}" data-ok aria-label="${w.n}">${img(w.p)}</button>`).join('')}</div>`; repeat = null;
+        main.innerHTML = `<div class="cards n${ctx.ws.length}" style="--n:${Math.min(4, ctx.ws.length)}">${ctx.ws.map((w, k) => `<button class="card enter" style="--w:${k * 45}ms" data-k="${k}" data-ok aria-label="${label(w)}">${img(w.p)}</button>`).join('')}</div>`; repeat = null;
         main.onclick = async e => { const b = e.target.closest('.card'); if (!b) return; const k = +b.dataset.k; b.removeAttribute('data-ok'); b.classList.add('ok'); left.delete(k); await play(name(ctx.ws[k])); if (!left.size && ctx.alive()) { left.add(-1); await wait(400); done(); } }; });
     },
     // A minute at the start of days 2 and 3, and at the end of day 4 (naming comes first there): every word again, said twice, no question.
     async warm(ctx) { for (const [k, w] of ctx.ws.entries()) await new Promise(done => { if (!ctx.alive()) return; ctx.bar(k / ctx.ws.length); let gone = false; const on = () => { if (!gone) { gone = true; done(); } };
-      main.innerHTML = `<button class="hero enter" data-ok aria-label="${w.n}">${img(w.p)}</button><p class="name">${w.n}</p>`; repeat = null; main.onclick = e => { if (e.target.closest('.hero')) on(); }; play(name(w), 700, name(w)).then(() => wait(1100)).then(() => ctx.alive() && on()); }); },
+      main.innerHTML = `<button class="hero enter" data-ok aria-label="${label(w)}">${img(w.p)}</button><p class="name">${label(w)}</p>`; repeat = null; main.onclick = e => { if (e.target.closest('.hero')) on(); }; play(name(w), 700, name(w)).then(() => wait(1100)).then(() => ctx.alive() && on()); }); },
     // «وين ...؟» Missed words come back once at the end.
     async find(ctx, n) { const queue = shuffle(ctx.ws).map(w => [w, 0]); let k = 0, total = queue.length;
       while (queue.length && ctx.alive()) { const [w, again] = queue.shift(); ctx.bar(k++ / (total + 1)); const clean = await choose(ctx, { opts: shuffle([w, ...others(ctx, w, Math.min(n, 8) - 1)]), right: w, log: again ? null : w, speak: [prompt('ask-where'), () => name(w)] }); if (!clean && !again) { queue.push([w, 1]); total++; } } },

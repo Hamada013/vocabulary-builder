@@ -24,7 +24,8 @@ const pies=categoryBars;
 function drawBar(ctx,rows,{x=80,y=0,width=1080,height=460,title='نسبة الاكتساب',axis='الفئات'}={}){
  ctx.lineWidth=1;ctx.textBaseline='alphabetic';
  const text=(value,xx,yy,size=20,align='center')=>{ctx.font=`600 ${size}px system-ui,Tahoma,Arial,sans-serif`;ctx.fillStyle='#22445a';ctx.textAlign=align;ctx.direction=/^[\d.]+%$/.test(String(value))?'ltr':align==='right'?'rtl':'ltr';ctx.fillText(String(value),xx,yy);};
- text(title,x+width,y+28,28,'right');text('الفهم',x+55,y+65,20);ctx.fillStyle=colors.receptive;ctx.fillRect(x,y+50,18,18);text('التعبير',x+210,y+65,20);ctx.fillStyle=colors.expressive;ctx.fillRect(x+145,y+50,18,18);
+ // English pages (ctx.mirrored, set by كلمة's lang-en.js): title on the left, longer names in the legend.
+ const EN=!!ctx.mirrored;EN?text(title,x,y+28,28,'left'):text(title,x+width,y+28,28,'right');EN?text('الفهم',x+26,y+65,20,'left'):text('الفهم',x+55,y+65,20);ctx.fillStyle=colors.receptive;ctx.fillRect(x,y+50,18,18);EN?text('التعبير',x+216,y+65,20,'left'):text('التعبير',x+210,y+65,20);ctx.fillStyle=colors.expressive;ctx.fillRect(x+(EN?190:145),y+50,18,18);
  const left=x+65,top=y+100,bottom=y+height-120,step=(width-90)/Math.max(1,rows.length);
  for(const n of [0,25,50,75,100]){const yy=bottom-(bottom-top)*n/100;ctx.strokeStyle='#e2ebf0';ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(x+width,yy);ctx.stroke();text(`${n}%`,left-10,yy+5,18,'right');}
  ctx.strokeStyle='#8fa8b7';ctx.beginPath();ctx.moveTo(left,top);ctx.lineTo(left,bottom);ctx.lineTo(x+width,bottom);ctx.stroke();
@@ -34,10 +35,10 @@ function drawBar(ctx,rows,{x=80,y=0,width=1080,height=460,title='نسبة الا
 // PDF version: the category title, then one bar per skill with its count and percentage.
 function drawCategoryBars(ctx,row,{x=80,y=0,width=1080}={}){
  ctx.font='700 26px system-ui,Tahoma,Arial,sans-serif';ctx.fillStyle='#22445a';ctx.textAlign='right';ctx.direction='rtl';ctx.fillText(row.label,x+width,y+28);
- domains.forEach((d,i)=>{const v=row[d],yy=y+60+i*62,labelWidth=150,valueWidth=230,track=width-labelWidth-valueWidth-30,right=x+width-labelWidth;
+ domains.forEach((d,i)=>{const v=row[d],yy=y+60+i*62,labelWidth=ctx.mirrored?190:150,valueWidth=230,track=width-labelWidth-valueWidth-30,right=x+width-labelWidth;
   ctx.font='600 23px system-ui,Tahoma,Arial,sans-serif';ctx.fillStyle='#22445a';ctx.textAlign='right';ctx.direction='rtl';ctx.fillText(labels[d],x+width,yy+24);
   ctx.fillStyle='#e8f0f4';ctx.beginPath();ctx.roundRect(right-track,yy+4,track,26,13);ctx.fill();
-  if(v.percentage){ctx.fillStyle=colors[d];ctx.beginPath();ctx.roundRect(right-track,yy+4,Math.max(26,track*v.percentage/100),26,13);ctx.fill();}
+  if(v.percentage){ctx.fillStyle=colors[d];const long=Math.max(26,track*v.percentage/100);ctx.beginPath();ctx.roundRect(ctx.mirrored?right-long:right-track,yy+4,long,26,13);ctx.fill();}
   ctx.fillStyle='#22445a';ctx.textAlign='left';ctx.direction='ltr';ctx.fillText(`${v.acquired} / ${row.total} · ${pct(v)}`,x,yy+24);});
 }
 const drawPies=drawCategoryBars;

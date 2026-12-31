@@ -215,8 +215,8 @@
     /** Estimates for every measured goal, from the child's sessions in date order.
      *  Each session moves the estimate halfway toward that session's score, so it builds up or falls
      *  back over time. A goal is achieved after 3 sessions in a row at 80% or more. */
-    function estimate(child) {
-        const sessions = (child?.sessions || []).filter(session => !session.partial && Array.isArray(session.records))
+    function estimate(child, lang = root.AppLang?.lang || 'ar') {
+        const sessions = (child?.sessions || []).filter(session => !session.partial && (session.lang || 'ar') === lang && Array.isArray(session.records))
             .map(session => ({ ...session, time: Date.parse(session.date || session.started) || 0 })).sort((a, b) => a.time - b.time);
         const lastTested = new Map(), out = {};
         for (const session of sessions) {

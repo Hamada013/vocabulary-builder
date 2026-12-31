@@ -4,6 +4,7 @@
     <link rel="stylesheet" href="assets/welcome.css">
     <script defer src="assets/welcome.js" data-app="voc"></script>
     <meta charset="UTF-8">
+    <script src="assets/lang.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <script src="assets/suite-child.js"></script>
     <title>كلمة</title>
@@ -232,7 +233,7 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:22px;height:22px"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a4 4 0 0 0 0-8h-2a4 4 0 0 1 0-8h6"/></svg>
                 </button>
 
-                <button onclick="app.replayPromptSound()" id="btn-replay-sound" class="hidden w-10 h-10 flex-shrink-0 items-center justify-center rounded-xl bg-amber-400 hover:bg-amber-500 text-white font-bold transition shadow-sm active:scale-95" title="إعادة الصوت">
+                <button onclick="app.replayPromptSound()" id="btn-replay-sound" class="hidden w-10 h-10 flex-shrink-0 items-center justify-center rounded-xl bg-baby-mintDark text-white font-bold transition shadow-sm active:scale-95" title="إعادة الصوت">
                     <i class="fas fa-volume-up text-lg"></i>
                 </button>
 
@@ -374,7 +375,7 @@
             </div>
             <h2 class="text-3xl font-black text-slate-800 mb-2">مبروك! حصلت على 10 نجوم!</h2>
             <p class="text-baby-blueDark font-bold text-base mb-6">لقد جمعت ١٠ نجوم كاملة بنجاح رائع!</p>
-            <button onclick="app.closeStarCelebration()" class="w-full bg-amber-400 hover:bg-amber-500 text-slate-900 font-extrabold text-lg py-3 rounded-2xl shadow-glow-gold transition transform active:scale-95">
+            <button onclick="app.closeStarCelebration()" class="w-full bg-baby-mintDark text-white font-extrabold text-lg py-3 rounded-2xl transition transform active:scale-95">
                 متابعة
             </button>
         </div>
@@ -765,9 +766,9 @@
                 image: `images/${id}/${i + 1}.webp`,
                 audio: `sounds/${id}/${i + 1}.m4a`,
                 ...(globalThis.VOC_HIDDEN?.has(`${id}_${i + 1}`) ? { hidden: true } : {})
-            })).filter(item => item.name);
+            })).filter(item => item.name).map(item => globalThis.VOC_EN ? VOC_EN.card(item) : item);
 
-            return { id, name, items };
+            return { id, name: globalThis.VOC_EN?.category(id, name) || name, items };
         });
 
         const app = {
@@ -820,7 +821,6 @@
                 let bgColor = 'bg-slate-800';
                 if(type === 'success') bgColor = 'bg-baby-mintDark';
                 if(type === 'error') bgColor = 'bg-rose-600';
-                if(type === 'warning') bgColor = 'bg-amber-500';
 
                 toast.className = `${bgColor} text-white px-4 py-2.5 rounded-xl shadow-lg flex items-center justify-center gap-2 text-sm font-bold transition-all duration-300 transform translate-y-[-10px] opacity-0 pointer-events-auto`;
                 

@@ -101,6 +101,7 @@ button.card:active{transform:scale(.96)}
 .trail span:nth-child(even){transform:translateY(-14px)}
 .trail img{position:absolute;bottom:9px;width:clamp(48px,9vw,86px);height:clamp(58px,11dvh,92px);object-fit:contain}
 .trail .hop{animation:hop .42s ease-out}@keyframes hop{0%{transform:translate(70%,0)}50%{transform:translate(35%,-34px)}}
+[dir=ltr] .trail .hop{animation-name:hop-ltr}@keyframes hop-ltr{0%{transform:translate(-70%,0)}50%{transform:translate(-35%,-34px)}}
 
 /* secret mission */
 .scene{position:relative;width:100%;height:clamp(330px,60dvh,620px);border-radius:32px;background:linear-gradient(#dff1fb 0 58%,#d9efd2 58%);box-shadow:inset 0 0 0 3px #fff,var(--shadow);overflow:hidden}
@@ -123,3 +124,5 @@ button.card:active{transform:scale(.96)}
 .set{text-decoration:none;color:inherit}.big.no{background:#fff;color:#b4483f;border:3px solid #ecc9c5}
 .road-parents{width:100%;margin:0}.road-parents summary{min-height:44px;display:flex;align-items:center;font-weight:900;font-size:18px;cursor:pointer}
 .day b svg{width:24px;height:24px;vertical-align:-4px;margin-inline-start:6px}
+/* The child's head sits in the middle of its circle, whole. */
+.road-avatar .suite-account-avatar{width:48px;height:48px;padding:0;display:grid;place-items:center;box-shadow:none}.road-avatar .suite-account-avatar svg{width:42px;height:42px}

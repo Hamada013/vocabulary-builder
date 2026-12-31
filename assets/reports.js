@@ -206,16 +206,16 @@
         const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
         doc.setProperties({ title: `VOC - ${report.title} - ${report.date}`, creator: 'كلمة', subject: report.periodLabel });
         const pages = [], width = 1240, height = 1754, margin = 80;
-        let canvas, c, y;
+        let canvas, c, y; const EN = root.AppLang?.lang === 'en'; // English: the page is mirrored, the bar chart is not
         const text = (str, x, yy, size = 28, color = '#18394b', align = 'right', maxWidth) => {
             c.font = `700 ${size}px Cairo`; c.fillStyle = color; c.textAlign = align; c.direction = align === 'right' ? 'rtl' : 'ltr'; c.textBaseline = 'middle';
-            str = String(str);
+            str = EN ? root.AppLang.t(String(str)) : String(str);
             if (maxWidth) { while(c.measureText(str).width > maxWidth && str.length > 1) str = str.slice(0,-2) + '…'; }
             c.fillText(str, x, yy);
         };
         const box = (x, yy, w, h, fill) => { c.fillStyle = fill; c.beginPath(); c.roundRect(x, yy, w, h, 20); c.fill(); };
         const newPage = () => {
-            canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height; c = canvas.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0,0,width,height); pages.push(canvas);
+            canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height; c = canvas.getContext('2d'); if (EN) root.AppLang.mirror(c, width); c.fillStyle = '#fff'; c.fillRect(0,0,width,height); pages.push(canvas);
             box(margin, 60, width - margin*2, 195, '#f1f8fc');
             text('كلمة', width-margin-28, 110, 26, '#0284c7'); text(report.title, width-margin-28, 165, 36, '#18394b', 'right', width-margin*2-56);
             text(report.periodLabel, width-margin-28, 220, 23, '#587082'); text(report.date, margin+28, 110, 25, '#587082', 'left'); y = 295;
@@ -227,9 +227,9 @@
         // Comprehension and expression as horizontal bars.
         for (const [index, domain] of ['receptive','expressive'].entries()) {
             const score = report.domains[domain], pct = percent(score), yy = y + index * 120, track = width - margin*2 - 420, right = width - margin - 200;
-            text(label[domain], width-margin, yy+28, 30, '#18394b');
+            text(label[domain], width-margin, yy+28, EN ? 26 : 30, '#18394b');
             box(right-track, yy+12, track, 34, '#eaf0f4');
-            if (pct) box(right-track, yy+12, Math.max(34, track*pct/100), 34, colors[domain]);
+            if (pct) { const long = Math.max(34, track*pct/100); box(EN ? right-long : right-track, yy+12, long, 34, colors[domain]); }
             text(value(score), margin, yy+28, 34, colors[domain], 'left');
             text(score.total ? `${score.correct} / ${score.total} استجابة صحيحة` : 'لم يُقيّم', width-margin, yy+80, 22, '#587082');
         }
@@ -239,7 +239,8 @@
         text('الرسوم: آخر اختبار مكتمل لكل كلمة ÷ إجمالي كلمات فئتها؛ التدريب لا يُحسب اكتساباً',width-margin,y,22,'#587082'); y += 55;
         for (let index=0; index<report.acquisition.length; index+=6) {
             if (y+500 > height-120) newPage();
-            chart().drawBar(c,report.acquisition.slice(index,index+6),{x:margin,y,width:width-margin*2,height:470,title:'اكتساب الكلمات حسب الفئة',axis:'الفئات'}); y+=510;
+            const drawAt = (ctx, top) => chart().drawBar(ctx,report.acquisition.slice(index,index+6),{x:margin,y:top,width:width-margin*2,height:470,title:'اكتساب الكلمات حسب الفئة',axis:'الفئات'});
+            if (EN) { const flat = document.createElement('canvas'); flat.width = width; flat.height = 480; const ctx = flat.getContext('2d'); root.AppLang.mirror(ctx, width, false); drawAt(ctx, 0); c.drawImage(flat, 0, y, width, 480); } else drawAt(c, y); y+=510;
         }
         if (!report.acquisition.length) { text('لا توجد فئات تم العمل عليها في هذه الفترة',width-margin,y,26,'#587082');y+=65; }
         for (const category of report.acquisition) {
@@ -285,7 +286,7 @@
             for (const id of chosen) {
                 const part = REPORT_PARTS.find(entry => entry.id === id);
                 const doc = id === 'goals' ? await root.InterventionPlan.reportPdf() : await pdfFor(report, { summary: id === 'summary', acquisition: id === 'acquisition' });
-                doc.save(`كلمة-${part.file}-${name}-${date}.pdf`);
+                doc.save(root.AppLang?.lang === 'en' ? `Word-Builder-${part.id}-${name}-${date}.pdf` : `كلمة-${part.file}-${name}-${date}.pdf`);
                 await new Promise(resolve => setTimeout(resolve, 900)); // Browsers allow several downloads when they are spaced.
             }
             printDialog.close();

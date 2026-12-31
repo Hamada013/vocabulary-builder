@@ -209,7 +209,7 @@
         const symbol = document.createElement('span'); symbol.className = 'category-symbol'; symbol.setAttribute('aria-hidden', 'true');
         const icon = document.createElement('i');
         const motifs = [[/حيوان|طيور/, 'paw'], [/طعام|فواكه|خضار|أكل/, 'apple-alt'], [/ملابس/, 'tshirt'], [/مواصلات|نقل/, 'car'], [/جسم|حواس/, 'hand-paper'], [/منزل|بيت|غرف/, 'home'], [/ألوان|أشكال/, 'palette'], [/مهن/, 'briefcase'], [/أرقام|عدد/, 'sort-numeric-up'], [/مشاعر/, 'smile'], [/مدرس/, 'book-open'], [/طقس|فصول/, 'cloud-sun']];
-        icon.className = `fas fa-${motifs.find(([pattern]) => pattern.test(category.name))?.[1] || 'shapes'}`;
+        icon.className = `fas fa-${motifs.find(([pattern]) => pattern.test(category.ar || category.name))?.[1] || 'shapes'}`;
         symbol.style.setProperty('--category-tint', ['#e6f4ff', '#e5f8ef', '#fff2dc', '#f1edff'][category.id % 4]);
         symbol.append(icon);
         const title = document.createElement('strong'); title.textContent = category.name;

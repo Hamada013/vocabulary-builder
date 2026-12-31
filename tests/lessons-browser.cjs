@@ -1,5 +1,5 @@
 /* Plays the lessons in a real browser: right answers with some wrong ones first, saving, the next day, the parents' limits.
- *   node tests/lessons-browser.cjs [chromium|webkit] [part/of]   (part 0 also checks saving and the parents' view) */
+ *   [VOC_LANG=en] node tests/lessons-browser.cjs [chromium|webkit] [part/of]   (part 0 also checks saving and the parents' view) */
 const assert = require('node:assert/strict'), fs = require('node:fs'), http = require('node:http'), path = require('node:path'), P = require('playwright'), root = path.resolve(__dirname, '..');
 const [, , engine = 'chromium', part = '0/1'] = process.argv, [mod, of] = part.split('/').map(Number), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.m4a': 'audio/mp4', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json' };
 const server = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); fs.readFile(f, (e, d) => { if (e) return r.writeHead(404).end(); r.setHeader('Content-Type', TYPES[path.extname(f)] || 'application/octet-stream'); r.end(d); }); });
@@ -7,7 +7,7 @@ const playDay = () => { const m = document.querySelector('#main'); return (async
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const origin = `http://127.0.0.1:${server.address().port}/`, browser = await P[engine].launch(), bad = [];
   const open = async ({ level = 'easy', therapist = true, parent = false, wrong = true }) => {
-    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); await c.addInitScript(([t, p, w]) => { window.LESSONS_FAST = true; window.WRONG = w; if (t) localStorage.setItem('vocabulary-builder-therapist', 'on'); localStorage.setItem('speech-entry-v1', JSON.stringify(p ? { mode: 'parent', child: { name: 'ليان', apps: ['voc'] } } : { mode: 'therapist' })); }, [therapist, parent, wrong]);
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); await c.addInitScript(([t, p, w, l]) => { window.LESSONS_FAST = true; if (l) localStorage.setItem('voc-lang-v1', l); window.WRONG = w; if (t) localStorage.setItem('vocabulary-builder-therapist', 'on'); localStorage.setItem('speech-entry-v1', JSON.stringify(p ? { mode: 'parent', child: { name: 'ليان', apps: ['voc'] } } : { mode: 'therapist' })); }, [therapist, parent, wrong, process.env.VOC_LANG || '']);
     const page = await c.newPage(); page.on('pageerror', e => bad.push(page.url().split('#')[1] + ' ' + e.message)); page.on('response', r => { if (r.status() === 404) bad.push('missing ' + r.url()); }); await page.goto(origin + 'roadmap.html'); await page.evaluate(l => { VocProgress.signIn('ليان'); VocProgress.setLevel(VocProgress.active().id, l); }, level); await page.reload(); return page; };
   const page = await open({}), all = await page.evaluate(() => [1, 2, 3].flatMap(l => VocLessons.days(l))); let n = 0;
   const lessons = [...new Set(all.map(p => p.includes('r') ? p : p.split('-').slice(0, 2).join('-')))].filter((_, i) => i % of === mod);

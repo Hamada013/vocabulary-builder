@@ -17,6 +17,7 @@ function mediaFiles(){
   for(let category=1;category<=40;category++)for(const [kind,ext]of [['images','webp'],['sounds','m4a']])
    files.push(...fs.readdirSync(path.join(ROOT,kind,String(category))).filter(name=>new RegExp(`^\\d+\\.${ext}$`).test(name)).sort().map(name=>`${kind}/${category}/${name}`));
   files.push(...walk('images/lessons'),...walk('sounds/lessons'));
+  files.push(...walk('images/en'),...walk('sounds/en').filter(file=>!file.startsWith('sounds/en/prompts/'))); // the English voice and letter cards
   return files;
  }
  if(MODULE==='senb')return [...walk('images'),...walk('sounds')].filter(file=>/\.(webp|png|m4a)$/.test(file)).sort();
@@ -33,7 +34,7 @@ function createRelease(){
  media.sort((a,b)=>a.url.localeCompare(b.url));
  const shell=walk('').filter(file=>{
   // Spoken prompts are small and needed by every game, so they install with the app.
-  if(/^sounds\/prompts\/[\w-]+\.m4a$/.test(file))return MODULE==='voc';
+  if(/^sounds\/(en\/)?prompts\/[\w-]+\.m4a$/.test(file))return MODULE==='voc';
   if(/^(images|sounds)\//.test(file))return MODULE==='voc'&&/^(images\/41\/|images\/fun\/|images\/(logo\.webp|placeholder\.svg)$)/.test(file);
   if(/^assets\/(images|sounds)\//.test(file))return false;
   return /\.(html|css|js|svg|json|png|webp|woff2|txt|webmanifest)$/.test(file)&&!['package.json','package-lock.json','sw.js','assets/pwa-release.js','manifest.json'].includes(file);

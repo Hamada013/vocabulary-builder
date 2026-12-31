@@ -74,3 +74,13 @@ The trash button toggles a temporary red edit mode. Only filled cards wiggle; pr
 - `assets/hidden-words.js` lists cards that are kept but not shown (repeated names, words that do not suit children, old pictures without a replacement). Child records for them stay.
 - The goals plan stays as it was and is filled by the lesson sessions. «أهداف اليوم» was removed: the lesson of the day takes its place.
 - Before publishing: `node tests/lessons.cjs --publish` (every question has a recording, every lesson its pictures) and `node tests/lessons-browser.cjs chromium|webkit part/of`.
+
+## English (2026-12-31)
+
+The app works in Arabic or English; «English / العربية» on the home page and on the first screen changes it on this device (`?lang=en` in a link does the same).
+
+- `assets/lang.js` is the first script of every page. In English it loads `lang-en-data.js` (names, questions, phrases and interface texts, written by `previews/kalima-lessons/install-en.cjs`), `lang-en.js` and `home-ideas-en.js`.
+- Card keys never change. English names, recordings (`sounds/en/`) and A–Z cards (`images/en/39/`) replace the Arabic ones when the data loads. A card whose English word already has a card is hidden in English.
+- Interface texts are translated from the dictionary as the app writes them, so files shared with other apps stay identical. A new Arabic text needs a line in `english/ui.txt`; without one it stays Arabic on the English screen.
+- Progress is kept apart: `en:` keys in `words` and `wordLevels`, `lang: 'en'` on sessions, and `child.en` for the plan and the road. The reports page shows a separate «كلمة بالإنكليزية» report.
+- Tests: `node tests/lang-en.cjs`, and `VOC_LANG=en node tests/lessons-browser.cjs chromium 0/6`.

@@ -234,17 +234,17 @@
         let canvas, c, y;
         const font = (size, weight = 700) => { c.font = `${weight} ${size}px Cairo`; };
         // Direction follows the text itself (Arabic or not); alignment stays as requested.
-        const arabic = str => /[\u0600-\u06FF]/.test(str);
-        const text = (str, x, yy, size = 26, color = '#18394b', align = 'right', weight = 700) => { font(size, weight); c.fillStyle = color; c.textAlign = align; c.direction = arabic(str) ? 'rtl' : 'ltr'; c.textBaseline = 'middle'; c.fillText(String(str), x, yy); };
+        const arabic = str => /[\u0600-\u06FF]/.test(str), app = window.AppLang, EN = app?.lang === 'en', T = str => EN ? app.t(String(str)) : String(str); // English: the page is mirrored (assets/lang.js)
+        const text = (str, x, yy, size = 26, color = '#18394b', align = 'right', weight = 700) => { font(size, weight); c.fillStyle = color; c.textAlign = align; c.direction = arabic(str) ? 'rtl' : 'ltr'; c.textBaseline = 'middle'; c.fillText(T(str), x, yy); };
         const lines = (str, maxWidth, size, weight = 700) => {
             font(size, weight); const out = []; let line = '';
-            for (const word of String(str).split(/\s+/)) { const next = line ? `${line} ${word}` : word; if (c.measureText(next).width > maxWidth && line) { out.push(line); line = word; } else line = next; }
+            for (const word of T(str).split(/\s+/)) { const next = line ? `${line} ${word}` : word; if (c.measureText(next).width > maxWidth && line) { out.push(line); line = word; } else line = next; }
             if (line) out.push(line); return out;
         };
-        const paragraph = (str, x, maxWidth, size, color, weight = 700, lineHeight = 1.55) => { const rtl = arabic(str); for (const line of lines(str, maxWidth, size, weight)) { text(line, rtl ? x : x - maxWidth, y + size * .6, size, color, rtl ? 'right' : 'left', weight); y += size * lineHeight; } };
+        const paragraph = (str, x, maxWidth, size, color, weight = 700, lineHeight = 1.55) => { const rtl = EN || arabic(str); for (const line of lines(str, maxWidth, size, weight)) { text(line, rtl ? x : x - maxWidth, y + size * .6, size, color, rtl ? 'right' : 'left', weight); y += size * lineHeight; } };
         const box = (x, yy, w, h, fill, stroke) => { c.beginPath(); c.roundRect(x, yy, w, h, 20); c.fillStyle = fill; c.fill(); if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); } };
         const newPage = (title, subtitle) => {
-            canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height; c = canvas.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, width, height); pages.push(canvas);
+            canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height; c = canvas.getContext('2d'); if (EN) app.mirror(c, width); c.fillStyle = '#fff'; c.fillRect(0, 0, width, height); pages.push(canvas);
             box(margin, 60, width - margin * 2, 180, '#f1f8fc');
             text(`${APP.name} · تقرير تقدّم خطة التدخل`, width - margin - 28, 105, 24, '#0284c7');
             text(report.childName || 'الطفل', width - margin - 28, 158, 36);
@@ -260,7 +260,7 @@
             const kind = entry.suggested ? 'suggested' : achieved ? 'done' : 'working', [fill, stroke, ink] = COLORS[kind];
             const textWidth = width - margin * 2 - 60, rows = lines(entry.text, textWidth, 25, 600);
             const steps = [...entry.history.map(step => ({ date: step.date, text: `${step.rating}%` })), ...(entry.est?.history || []).map(step => ({ date: step.date, text: `${step.percent}% (تقدير)` }))].sort((a, b) => a.date < b.date ? -1 : 1).slice(-6);
-            const historyText = entry.suggested ? 'هدف مقترح للمرحلة القادمة' : steps.length ? steps.map(step => `${step.text} ${formatDate(step.date)}`).join('  ←  ') : 'لم يُقيّم بعد';
+            const historyText = entry.suggested ? 'هدف مقترح للمرحلة القادمة' : steps.length ? steps.map(step => `${step.text} ${formatDate(step.date)}`).join(EN ? '  →  ' : '  ←  ') : 'لم يُقيّم بعد';
             const historyRows = lines(entry.suggested ? historyText : `التقييمات: ${historyText}`, textWidth, 20, 600);
             const blockHeight = 40 + rows.length * 39 + 34 + 62 + historyRows.length * 31 + 24;
             // A goal that moves to a new page keeps its long-term goal heading.
@@ -324,7 +324,7 @@
         try {
             const report = { ...model, estimates: estimated, date: new Date().toISOString() };
             const doc = await pdfFor(report);
-            doc.save(`خطة-التدخل-${(report.childName || 'الطفل').replace(/[^\p{L}\p{N}_-]/gu, '_')}-${formatDate(report.date).replaceAll('/', '-')}.pdf`);
+            doc.save(window.AppLang ? AppLang.t(`خطة-التدخل-${(report.childName || 'الطفل').replace(/[^\p{L}\p{N}_-]/gu, '_')}-${formatDate(report.date).replaceAll('/', '-')}.pdf`) : `خطة-التدخل-${(report.childName || 'الطفل').replace(/[^\p{L}\p{N}_-]/gu, '_')}-${formatDate(report.date).replaceAll('/', '-')}.pdf`);
         } catch {
             const error = plan.querySelector('[data-plan-error]'); error.textContent = 'تعذّر إنشاء التقرير. أعد المحاولة أو نزّل التطبيق للاستخدام دون إنترنت.'; error.hidden = false;
         } finally { busy = false; button.disabled = !model.goals.length; }
@@ -362,7 +362,7 @@
         section.innerHTML = head + progressGroups(goals);
         section.querySelector('[data-plan-report-pdf]').onclick = async event => {
             const button = event.currentTarget; button.disabled = true;
-            try { const report = { ...load(), estimates: estimates(), date: new Date().toISOString() }; const doc = await pdfFor(report); doc.save(`أهداف-${(report.childName || 'الطفل').replace(/[^\p{L}\p{N}_-]/gu, '_')}-${formatDate(report.date).replaceAll('/', '-')}.pdf`); }
+            try { const report = { ...load(), estimates: estimates(), date: new Date().toISOString() }; const doc = await pdfFor(report); doc.save(window.AppLang ? AppLang.t(`أهداف-${(report.childName || 'الطفل').replace(/[^\p{L}\p{N}_-]/gu, '_')}-${formatDate(report.date).replaceAll('/', '-')}.pdf`) : `أهداف-${(report.childName || 'الطفل').replace(/[^\p{L}\p{N}_-]/gu, '_')}-${formatDate(report.date).replaceAll('/', '-')}.pdf`); }
             catch { toast('تعذّر إنشاء تقرير الأهداف. أعد المحاولة.', 'error'); }
             finally { button.disabled = false; }
         };

@@ -77,8 +77,8 @@
   for(const [id,title,subtitle,icon,categoryIds]of GROUPS){
    const unit={id,title,subtitle,icon,levels:[]};units.push(unit);
    if(id==='beginnings')for(const [label,words]of STARTERS){
-    const pool=words.map(([cat,name])=>items.find(item=>item.catId===cat&&normalize(item.name)===normalize(name))
-     ||(name==='ماء'?items.find(item=>item.catId===8&&item.name==='كاسة مي'):null));
+    const pool=words.map(([cat,name])=>items.find(item=>item.catId===cat&&normalize(item.ar||item.name)===normalize(name))
+     ||(name==='ماء'?items.find(item=>item.catId===8&&(item.ar||item.name)==='كاسة مي'):null));
     add(unit,label,pool,'beginnings');
    }
    for(const id of categoryIds){const source=bank.categories.find(entry=>entry.id===id);if(source)add(unit,source.name,source.items.filter(item=>!item.hidden),String(id));}
