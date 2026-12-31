@@ -13,6 +13,10 @@
  *   hidden). It only reads the app's saved data; it never writes to it.
  * - Usage time: minutes in use per day for each child (speech-usage-v1), sent with the progress as _usage.
  * - Who did each session: _by marks sessions done with the therapist mode open as the therapist's (see markSessions).
+ * - A specialist's device (2026-12-31, the portal apps/pro/): it sees only the children that specialist added, sends their
+ *   progress under the specialist's name, and shows no cloud button. A child opened on a second device starts from the
+ *   newest saved progress.
+ * - A child deleted on the clinic board: this device stops sending their progress.
  * - The cloud button sits next to «خطة التدخل» and shows only while the therapist switch is open. */
 ((root) => {
     'use strict';
@@ -50,10 +54,13 @@
         else {
             const device = await store.getDoc(store.doc(db, 'devices', user.uid)); if (!device.exists()) throw Object.assign(Error('not joined'), { code: 'not-joined' });
             sync.device = device.data();
+            if (sync.device.role === 'specialist') return fetchPro(store, db);
             list = sync.device.all ? (await store.getDocs(store.collection(db, 'children'))).docs
                 : (await Promise.all((sync.device.children || []).map(id => store.getDoc(store.doc(db, 'children', id))))).filter(entry => entry.exists());
         }
-        const all = list.map(entry => ({ id: entry.id, ...entry.data() }));
+        // The owner's devices never list the children of the specialists: those stay on the clinic board.
+        const all = list.map(entry => ({ id: entry.id, ...entry.data() })).filter(child => !child.specialist);
+        sync.known = new Set(all.map(child => child.id));
         root.SuiteChild?.learn(all); // boy or girl and the date of birth, chosen on the clinic board, for every app on this device
         root.SpeechEntry?.refresh?.(all);
         // 2026-12-01: keep each clinic child's birth date on this device (the road map's daily training uses the age).
@@ -61,10 +68,31 @@
         sync.children = all.filter(child => !child.removed && [...(child.apps || []), ...(child.locked || [])].includes(HOME)); // locked: only the parents are locked out
         return sync.children;
     }
+    const PRO_KIDS = 'speech-pro-children-v1', isPro = () => state()?.role === 'specialist';
+    async function fetchPro(store, db) {
+        const mine = await store.getDoc(store.doc(db, 'specialists', sync.device.specialist)); if (!mine.exists()) throw Object.assign(Error('not joined'), { code: 'not-joined' });
+        const who = mine.data(); root.SpeechEntry?.refreshPro?.(who);
+        // Locked, ended or not agreed yet: nothing is read and nothing is sent.
+        sync.closed = !!who.paused || !who.agreed || Date.parse(who.until) < Date.now(); if (sync.closed) return sync.children = [];
+        const all = (await store.getDocs(store.query(store.collection(db, 'children'), store.where('specialist', '==', sync.device.specialist)))).docs.map(entry => ({ id: entry.id, ...entry.data() }));
+        sync.known = new Set(all.map(child => child.id));
+        root.SuiteChild?.learn(all); write(PRO_KIDS, all.map(({ id, name }) => ({ id, name })));
+        return sync.children = (who.apps || []).includes(HOME) ? all : [];
+    }
+    // The child's newest saved progress from the specialist's other device, when this device has no account for the child yet.
+    async function restore(child) {
+        if (localChildren().some(entry => normalizeName(entry.name) === normalizeName(child.name))) return false;
+        const { store, db } = await load(), saved = (await store.getDocs(store.collection(db, 'children', child.id, 'records'))).docs.map(entry => entry.data()).filter(entry => entry.app === HOME).sort((a, b) => String(b.updated).localeCompare(String(a.updated)))[0];
+        if (!saved) return false;
+        const { _usage, _by, homeNote: note, ...kid } = JSON.parse(saved.data), data = read(KEY, null) || { schema: 1, revision: 0, active: null, children: [], deletedChildren: {} };
+        data.children = [...(data.children || []), kid]; data.active = kid.id; write(KEY, data); return true;
+    }
     const localChildren = () => { const data = read(KEY, null); return (data?.children || []).filter(child => child?.id && child.role !== 'admin' && !data.deletedChildren?.[child.id]); };
     // Links local accounts to clinic children: added from «أطفال من العيادة», or the only one with the same name.
     function link() {
         const map = read(MAP_KEY, {}), mine = map[HOME] ||= {}, pending = read(PENDING_KEY, {}), local = localChildren();
+        // Deleted on the board: the account here is no longer linked (the board had an answer, and the child is not in it).
+        if (sync.known?.size) for (const [localId, childId] of Object.entries(mine)) if (!sync.known.has(childId)) delete mine[localId];
         for (const child of local) {
             if (mine[child.id]) continue;
             const wanted = pending[HOME]?.[normalizeName(child.name)];
@@ -110,7 +138,7 @@
         return out;
     }
     function therapistOpen() {
-        if (read('speech-entry-v1', null)?.mode === 'therapist') return true;
+        if (['therapist', 'specialist'].includes(read('speech-entry-v1', null)?.mode)) return true;
         try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (/-therapist(-v\d+)?$/.test(key) && key !== 'speech-dashboard-therapist' && !/^(0|false|null|off|)$/.test(localStorage.getItem(key) || '')) return true; } } catch {}
         return false;
     }
@@ -126,9 +154,10 @@
     // The last message the therapist sent home from this app (SuiteChild.sentHome); the parents' board shows it.
     const homeNote = localId => !root.SuiteChild?.family && read('speech-home-note-v1', {})[HOME]?.[localId] || null;
     async function send() {
+        if (isPro() && sync.closed) return;
         const { store, db } = await load(), mine = link(), sent = read(SENT_KEY, {}), local = localChildren(), s = state() || {};
         for (const [localId, childId] of Object.entries(mine)) {
-            const child = local.find(entry => entry.id === localId); if (!child) continue;
+            const child = local.find(entry => entry.id === localId); if (!child || !sync.known?.has(childId)) continue; // not on the board any more: nothing is sent
             const by = markSessions(`${HOME}:${localId}`, child), extra = { ...(usageOf(localId) ? { _usage: usageOf(localId) } : {}), ...(Object.keys(by).length ? { _by: by } : {}), ...(homeNote(localId) ? { homeNote: homeNote(localId) } : {}) };
             const data = JSON.stringify(Object.keys(extra).length ? { ...child, ...extra } : child), tag = `${HOME}:${localId}`, h = hash(data);
             if (sent[tag] === h) continue;
@@ -249,6 +278,7 @@
     function openClinic(child, host) {
         const P = root.InterventionGoals?.APP?.progress?.();
         expect(child);
+        if (isPro()) { restore(child).catch(() => false).then(done => { if (!done) P?.signIn?.(child.name); link(); setTimeout(() => location.reload(), 50); }); return; }
         if (P?.signIn) { P.signIn(child.name); link(); setTimeout(() => location.reload(), 50); return; }
         add(child, host);
     }
@@ -273,7 +303,7 @@
             const face = document.createElement('span'); face.className = 'suite-account-avatar-button speech-sync-face';
             face.innerHTML = ICONS.on; face.setAttribute('aria-hidden', 'true');
             const select = document.createElement('button'); select.type = 'button'; select.className = 'suite-account-select'; select.setAttribute('aria-label', child.name);
-            select.innerHTML = `<span class="suite-account-text"><span class="suite-account-name">${escape(child.name)}</span><span class="suite-account-meta">من العيادة</span></span>`;
+            select.innerHTML = `<span class="suite-account-text"><span class="suite-account-name">${escape(child.name)}</span><span class="suite-account-meta">${isPro() ? 'من البوابة' : 'من العيادة'}</span></span>`;
             select.onclick = () => openClinic(child, host);
             item.append(face, select); grid.append(item);
         }
@@ -344,7 +374,7 @@
     // Next to «خطة التدخل» ([data-open-plan]), shown and hidden with it (the therapist switch).
     const made = new WeakMap();
     function attach() {
-        for (const plan of document.querySelectorAll('[data-open-plan]')) {
+        if (!isPro()) for (const plan of document.querySelectorAll('[data-open-plan]')) {
             // Made once per plan button and kept beside it when an app re-sorts its header.
             const mine = made.get(plan); if (mine) { if (plan.nextElementSibling !== mine) plan.after(mine); continue; }
             const b = document.createElement('button'); made.set(plan, b); b.type = 'button'; b.className = plan.className; b.dataset.speechSync = ''; b.setAttribute('aria-haspopup', 'dialog');
