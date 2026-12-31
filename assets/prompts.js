@@ -1,7 +1,6 @@
 /* Spoken prompts: praise, gentle retries and short instructions.
- * Each prompt plays sounds/prompts/<name>.m4a when that recording exists
- * (see docs/sound-recording-list.pdf). Until it is recorded, the device's
- * Arabic voice reads the same sentence; with no voice the prompt is skipped. */
+ * Each prompt plays its recording, sounds/prompts/<name>.m4a. The device's own robot voice is never
+ * used (2026-12-31): a phrase that cannot load is skipped. */
 ((root) => {
     'use strict';
     // Fits a boy and a girl.
@@ -35,32 +34,10 @@
     // Where the recordings are: sounds/prompts/ by default, or the script tag's data-base (e.g. assets/sounds/prompts/).
     const BASE = root.document?.currentScript?.dataset.base || 'sounds/prompts/';
     const missing = new Set();
-    let player = null, token = 0, voice;
+    let player = null, token = 0;
     let last = '';
     // Never the same phrase twice in a row.
     const pick = list => { const rest = list.length > 1 ? list.filter(name => name !== last) : list; return last = rest[Math.floor(Math.random() * rest.length)]; };
-    function arabicVoice() {
-        if (voice !== undefined) return voice;
-        const voices = root.speechSynthesis?.getVoices?.() || [];
-        if (!voices.length) return null; // Voices load asynchronously; try again next time.
-        voice = voices.find(v => /^ar[-_](SY|LB|JO|PS)/i.test(v.lang)) || voices.find(v => /^ar/i.test(v.lang)) || null;
-        return voice;
-    }
-    function speak(text, ticket) {
-        const synth = root.speechSynthesis;
-        if (!synth || !root.SpeechSynthesisUtterance) return Promise.resolve(false);
-        const v = arabicVoice();
-        if (v === null && (synth.getVoices?.() || []).length) return Promise.resolve(false); // No Arabic voice installed.
-        return new Promise(resolve => {
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = v?.lang || 'ar-SA'; if (v) utterance.voice = v; utterance.rate = .9;
-            const done = ok => { clearTimeout(timer); resolve(ok && ticket === token); };
-            // Never hold the game longer than the sentence could take to say.
-            const timer = setTimeout(() => { synth.cancel(); done(false); }, 1200 + text.length * 160);
-            utterance.onend = () => done(true); utterance.onerror = () => done(false);
-            synth.cancel(); synth.speak(utterance);
-        });
-    }
     function playFile(url, ticket) {
         return new Promise(resolve => {
             player ||= new Audio();
@@ -81,31 +58,27 @@
     async function say(name, child) {
         const ticket = ++token;
         name = fileOf(name, child);
-        const text = TEXT[name];
-        if (!text) return false;
+        if (!TEXT[name]) return false;
         if (!missing.has(name)) {
             const result = await playFile(`${BASE}${name}.m4a`, ticket);
             if (result === 'played') return true;
             if (result === 'cancelled' || result === 'blocked') return false;
             missing.add(name);
         }
-        if (ticket !== token) return false;
-        return speak(text, ticket);
+        return false;
     }
     /** Play a word recording (e.g. sounds/6/1.m4a) on the same channel, so prompts and words never overlap. */
     async function word(url) {
         const ticket = ++token;
-        root.speechSynthesis?.cancel();
         return (await playFile(url, ticket)) === 'played';
     }
-    function stop() { token++; player?.pause(); root.speechSynthesis?.cancel(); }
+    function stop() { token++; player?.pause(); }
     // Unlock audio on the first touch so later prompts play on iPhone and iPad.
     function unlock() {
         player ||= new Audio();
         player.muted = true; player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
         player.play().catch(() => {}).finally(() => { player.muted = false; });
     }
-    root.speechSynthesis?.addEventListener?.('voiceschanged', () => { voice = undefined; });
     const api = { TEXT, PRAISE, RETRY, PRAISE_VOICED, RETRY_VOICED, fileOf, say, word, stop, unlock, praise: () => say(pick(praiseList())), retry: () => say(pick(retryList())) };
     root.VocPrompts = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -56,12 +56,37 @@ async function cacheFile(cache, url, key, fileIntegrity, controllers) {
     }
 }
 
+// Copies a file from an earlier release when its bytes are exactly this release's.
+async function reuse(cache, saved, url) {
+    if (!integrity[url]) return false;
+    try {
+        for (const old of saved) {
+            const response = await old.match(absolute(url));
+            if (!response) continue;
+            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer()));
+            if ('sha256-' + btoa(String.fromCharCode(...digest)) !== integrity[url]) continue;
+            await cache.put(absolute(url), response);
+            return true;
+        }
+    } catch { /* Download it instead. */ }
+    return false;
+}
+
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const cache = await caches.open(SHELL_CACHE);
-        // Only a small local shell, sequentially; no decoded Image/Audio objects.
+        // Only a small local shell; no decoded Image/Audio objects. Files that did not change are
+        // taken from the release already on the device, so an update downloads only what is new.
+        const saved = [];
+        for (const name of await caches.keys()) if (name.startsWith(PREFIX + 'shell:') && name !== SHELL_CACHE) saved.push(await caches.open(name));
+        const queue = [...shell];
+        const next = async () => {
+            for (let url; (url = queue.shift());) {
+                if (!await reuse(cache, saved, url)) await cacheFile(cache, absolute(url), absolute(url), integrity[url]);
+            }
+        };
         try {
-            for (const url of shell) await cacheFile(cache, absolute(url), absolute(url), integrity[url]);
+            await Promise.all(Array.from({ length: 6 }, next));
         } catch (error) { await caches.delete(SHELL_CACHE); throw error; }
         // Updates wait for existing app windows to close, avoiding mixed releases.
     })());
