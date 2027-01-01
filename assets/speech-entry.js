@@ -18,9 +18,17 @@
  * - A specialist's device (2026-12-31): a colleague opens their own link on the specialists' portal (apps/pro/). The
  *   portal keeps { mode: 'specialist', specialist: { id, name, apps, agreed, paused, until… } } here; every app chosen for
  *   them then opens straight away, as the therapist sees it, on the child picked in the portal. Locked, ended, not agreed
- *   yet, or an app that was not chosen: a screen says so. */
+ *   yet, or an app that was not chosen: a screen says so.
+ * - A copy of the app on someone else's website does not open: it only shows a link to the real one (2027-01-02). Own
+ *   addresses, this computer and the home network are fine. */
 ((root) => {
     'use strict';
+    const host = root.location?.hostname || '';
+    if (host.includes('.') && !/hamada013|ahmadghanem|^[\d.]+$|\.(local|localhost|lan|home|test)$/i.test(host)) {
+        const shut = () => { root.document.body.innerHTML = '<main style="position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;background:#fff;color:#1d3b2f;font:600 20px/1.7 system-ui;text-align:center"><p lang="ar" dir="rtl" style="margin:0">هذه نسخة غير مرخّصة</p><p lang="en" dir="ltr" style="margin:0">This is an unlicensed copy</p><a style="padding:14px 28px;border-radius:16px;background:#1f7a55;color:#fff;text-decoration:none" href="https://ahmadghanem-slp.pages.dev">Ahmad Ghanem</a></main>'; };
+        if (root.document.body) shut(); root.document.addEventListener('DOMContentLoaded', () => { shut(); root.setTimeout(shut, 1500); });
+        return;
+    }
     const HOME = root.document?.currentScript?.dataset.app || '', ENTRY_KEY = 'speech-entry-v1', LINK_KEY = 'speech-entry-key-v1', CODE = '013';
     const WHATSAPP = 'https://wa.me/963988451245', PORTAL = 'https://hamada013.github.io/apps/pro/', KIDS_KEY = 'speech-pro-children-v1';
     // The key in a private link, or typed on its own: 12 letters and digits (no 0/O, 1/I/L).
