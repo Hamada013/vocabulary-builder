@@ -9,14 +9,18 @@
  *   therapist switches the access off, the database refuses this device and the app says that it is locked for now.
  * - «حسابات الأطفال»: the clinic's children for this app that are not on this device yet show as ordinary rows; a tap
  *   opens (and adds) the child through the app's own sign-in, linked to the clinic child.
- * - Progress: each linked child's saved record is sent when it changes (at start, every minute, and when the app is
- *   hidden). It only reads the app's saved data; it never writes to it.
+ * - Progress: each linked child's saved record is sent when a practice ends: a quiet minute after the last change, at the
+ *   latest five minutes after the first one, and when the app is hidden. It only reads the app's saved data.
+ * - Few requests (2027-01-02, so that the clinic stays inside the free database): the children are read once when the app
+ *   opens, not every minute. A family's device follows its own child's page and a specialist's device its own card, so a
+ *   lock, a message or a new app still shows at once; only what changed is read. See fetchChildren() and beat().
  * - Usage time: minutes in use per day for each child (speech-usage-v1), sent with the progress as _usage.
  * - Who did each session: _by marks sessions done with the therapist mode open as the therapist's (see markSessions).
  * - A specialist's device (2026-12-31, the portal apps/pro/): it sees only the children that specialist added, sends their
  *   progress under the specialist's name, and shows no cloud button. A child opened on a second device starts from the
  *   newest saved progress.
- * - A child deleted on the clinic board: this device stops sending their progress.
+ * - A child deleted on the clinic board: this device stops sending their progress, and once the database itself says
+ *   «closed» (a marker without a name) the child leaves this device too: closed() and hamada013.github.io/apps/assets/forget.js.
  * - The cloud button sits next to «خطة التدخل» and shows only while the therapist switch is open. */
 ((root) => {
     'use strict';
@@ -46,20 +50,50 @@
 
     // ---- The clinic's children for this app ----
     const sync = { children: [], user: null, device: null, error: '', last: null, busy: false };
-    async function fetchChildren() {
+    // What is being followed on this page: stop() ends it. checked: when the database last answered for it.
+    const MINUTE = 60000, follow = { stop: null, checked: 0 };
+    const fresh = snap => !snap.metadata?.fromCache; // without internet the database kit answers from an empty memory: that is not an answer
+    const offline = () => Object.assign(Error('offline'), { code: 'unavailable' });
+    function unfollow() { follow.stop?.(); follow.stop = null; }
+    /** Follows one document: the first answer comes back, later ones go to changed(snap), a refusal to lost(error). */
+    function watch(store, ref, changed, lost) {
+        return new Promise((ok, no) => {
+            let first = true, stop = () => {}; const late = setTimeout(() => { if (first) { first = false; stop(); no(offline()); } }, 12000);
+            stop = store.onSnapshot(ref, { includeMetadataChanges: true }, snap => { if (!fresh(snap)) return; clearTimeout(late); follow.checked = Date.now(); if (first) { first = false; ok(snap); } else changed(snap); },
+                error => { clearTimeout(late); if (first) { first = false; no(error); } else lost(error); });
+            const before = follow.stop; follow.stop = () => { before?.(); stop(); };
+        });
+    }
+    /** force: ask again now (a locked screen, «مزامنة الآن», the accounts window). Otherwise one look lasts while the app is open. */
+    async function fetchChildren(force) {
         const { store, a, db } = await load(), user = a.currentUser; if (!user) throw Object.assign(Error('not signed in'), { code: 'signed-out' });
         sync.user = user;
-        let list;
-        if (!user.isAnonymous) list = (await store.getDocs(store.collection(db, 'children'))).docs;
-        else {
-            const device = await store.getDoc(store.doc(db, 'devices', user.uid)); if (!device.exists()) throw Object.assign(Error('not joined'), { code: 'not-joined' });
-            sync.device = device.data();
-            if (sync.device.role === 'specialist') return fetchPro(store, db);
-            list = sync.device.all ? (await store.getDocs(store.collection(db, 'children'))).docs
-                : (await Promise.all((sync.device.children || []).map(id => store.getDoc(store.doc(db, 'children', id))))).filter(entry => entry.exists());
+        if (!user.isAnonymous) {
+            if (!force && follow.checked && Date.now() - follow.checked < 30 * MINUTE) return;
+            const snap = await store.getDocs(store.collection(db, 'children')); if (!fresh(snap)) throw offline();
+            const before = Object.entries(read('speech-child-profile-v1', {})).map(([id, kid]) => ({ id, name: kid?.name }));
+            follow.checked = Date.now(); learn(snap.docs.map(entry => ({ id: entry.id, ...entry.data() }))); await closedHere(store, db, before.filter(kid => !sync.known.has(kid.id))); return;
         }
+        if (!force && follow.stop) return;
+        unfollow();
+        const device = await store.getDoc(store.doc(db, 'devices', user.uid)); if (!device.exists()) throw Object.assign(Error('not joined'), { code: 'not-joined' });
+        sync.device = device.data();
+        const lost = error => { unfollow(); refused(error); };
+        if (sync.device.role === 'specialist') {
+            const card = snap => { if (!snap.exists()) throw Object.assign(Error('not joined'), { code: 'not-joined' }); const who = snap.data(); sync.who = who; root.SpeechEntry?.refreshPro?.(who); sync.closed = !!who.paused || !who.agreed || Date.parse(who.until) < Date.now(); };
+            card(await watch(store, store.doc(db, 'specialists', sync.device.specialist), snap => { const was = sync.closed; try { card(snap); } catch (error) { return lost(error); } if (was && !sync.closed) run(true); else { proList(); paint(); } }, lost));
+            return fetchPro(store, db);
+        }
+        const ids = sync.device.children || [], seen = new Map(), now = () => learn([...seen.values()]);
+        for (const id of ids) {
+            const take = snap => { if (!snap.exists()) throw Object.assign(Error('not joined'), { code: 'not-joined' }); seen.set(id, { id, ...snap.data() }); };
+            take(await watch(store, store.doc(db, 'children', id), snap => { try { take(snap); } catch (error) { return lost(error); } now(); paint(); }, lost));
+        }
+        now();
+    }
+    function learn(list) {
         // The owner's devices never list the children of the specialists: those stay on the clinic board.
-        const all = list.map(entry => ({ id: entry.id, ...entry.data() })).filter(child => !child.specialist);
+        const all = list.filter(child => !child.specialist);
         sync.known = new Set(all.map(child => child.id));
         root.SuiteChild?.learn(all); // boy or girl and the date of birth, chosen on the clinic board, for every app on this device
         root.SpeechEntry?.refresh?.(all);
@@ -69,15 +103,44 @@
         return sync.children;
     }
     const PRO_KIDS = 'speech-pro-children-v1', isPro = () => state()?.role === 'specialist';
+    const proList = () => { sync.children = !sync.closed && (sync.who?.apps || []).includes(HOME) ? sync.proKids || [] : []; };
     async function fetchPro(store, db) {
-        const mine = await store.getDoc(store.doc(db, 'specialists', sync.device.specialist)); if (!mine.exists()) throw Object.assign(Error('not joined'), { code: 'not-joined' });
-        const who = mine.data(); root.SpeechEntry?.refreshPro?.(who);
         // Locked, ended or not agreed yet: nothing is read and nothing is sent.
-        sync.closed = !!who.paused || !who.agreed || Date.parse(who.until) < Date.now(); if (sync.closed) return sync.children = [];
-        const all = (await store.getDocs(store.query(store.collection(db, 'children'), store.where('specialist', '==', sync.device.specialist)))).docs.map(entry => ({ id: entry.id, ...entry.data() }));
-        sync.known = new Set(all.map(child => child.id));
+        if (sync.closed) return sync.children = [];
+        const snap = await store.getDocs(store.query(store.collection(db, 'children'), store.where('specialist', '==', sync.device.specialist))); if (!fresh(snap)) throw offline();
+        const all = snap.docs.map(entry => ({ id: entry.id, ...entry.data() })), before = read(PRO_KIDS, []);
+        sync.known = new Set(all.map(child => child.id)); sync.proKids = all;
         root.SuiteChild?.learn(all); write(PRO_KIDS, all.map(({ id, name }) => ({ id, name })));
-        return sync.children = (who.apps || []).includes(HOME) ? all : [];
+        await closedHere(store, db, before.filter(kid => !sync.known.has(kid.id))); proList();
+        return sync.children;
+    }
+
+    // ---- Closed on the clinic board (2027-01-02) ----
+    // Deleting a case or a specialist leaves joinCodes/gone-<id>: no name, nobody can list it, it ends after a year. Only when
+    // the database shows it is anything removed here; a refusal alone (locked, ended, a new link) never removes anything.
+    const closed = async (store, db, id) => { if (!id) return false; try { const snap = await store.getDoc(store.doc(db, 'joinCodes', `gone-${id}`)); return snap.exists() && snap.data().role === 'gone'; } catch { return false; } };
+    const forget = async () => { if (!root.SpeechForget) await import(new URL('/apps/assets/forget.js', root.location.href).href); return root.SpeechForget; };
+    /** The owner's devices and a specialist's: single children that were deleted. */
+    async function closedHere(store, db, more = []) {
+        if (!sync.known || !root.location) return;
+        const mine = read(MAP_KEY, {})[HOME] || {}, missing = new Map([...Object.values(mine).filter(id => !sync.known.has(id)).map(id => [id, { id }]), ...more.map(kid => [kid.id, kid])]), gone = [];
+        for (const kid of missing.values()) if (await closed(store, db, kid.id)) gone.push(kid);
+        if (!gone.length) return;
+        const active = localChildren().find(child => child.id === read(KEY, null)?.active), open = active && gone.some(kid => kid.id === mine[active.id]);
+        try { await (await forget()).kids(gone, { names: isPro() }); } catch { return; }
+        if (open) location.reload();
+    }
+    /** A family's or a specialist's device that is refused: closed for good, or only locked? true when it was closed. */
+    async function closedDevice() {
+        const entry = read('speech-entry-v1', null), pro = entry?.mode === 'specialist', id = pro ? entry.specialist?.id : entry?.mode === 'parent' ? entry.child?.id : ''; if (!id) return false;
+        const { auth, store, a, db } = await load(); if (!a.currentUser?.isAnonymous || !await closed(store, db, id)) return false;
+        unfollow(); await (await forget()).device(entry.mode, pro ? read(PRO_KIDS, []) : [entry.child]);
+        try { await auth.deleteUser(a.currentUser); } catch { await auth.signOut(a).catch(() => {}); }
+        location.reload(); return true;
+    }
+    async function refused(error) {
+        const code = String(error?.code || ''); if (!sync.user?.isAnonymous || !(code.includes('permission') || code === 'not-joined')) return;
+        if (!await closedDevice().catch(() => false)) root.SpeechEntry?.denied?.();
     }
     // The child's newest saved progress from the specialist's other device, when this device has no account for the child yet.
     async function restore(child) {
@@ -92,7 +155,7 @@
     function link() {
         const map = read(MAP_KEY, {}), mine = map[HOME] ||= {}, pending = read(PENDING_KEY, {}), local = localChildren();
         // Deleted on the board: the account here is no longer linked (the board had an answer, and the child is not in it).
-        if (sync.known?.size) for (const [localId, childId] of Object.entries(mine)) if (!sync.known.has(childId)) delete mine[localId];
+        if (sync.known?.size) for (const [localId, childId] of Object.entries(mine)) if (!sync.known.has(childId)) delete mine[localId]; // closedHere() looked at them first
         for (const child of local) {
             if (mine[child.id]) continue;
             const wanted = pending[HOME]?.[normalizeName(child.name)];
@@ -150,11 +213,10 @@
         if (changed) { seen.known = [...known].slice(-3000); write(BY_KEY, all); }
         return seen.by;
     }
-    if (root.document) setInterval(() => { try { for (const [localId] of Object.entries(link())) { const child = localChildren().find(entry => entry.id === localId); if (child) markSessions(`${HOME}:${localId}`, child); } } catch {} }, 20000);
     // The last message the therapist sent home from this app (SuiteChild.sentHome); the parents' board shows it.
     const homeNote = localId => !root.SuiteChild?.family && read('speech-home-note-v1', {})[HOME]?.[localId] || null;
     async function send() {
-        if (isPro() && sync.closed) return;
+        if (isPro() && sync.closed || !sync.known) return;
         const { store, db } = await load(), mine = link(), sent = read(SENT_KEY, {}), local = localChildren(), s = state() || {};
         for (const [localId, childId] of Object.entries(mine)) {
             const child = local.find(entry => entry.id === localId); if (!child || !sync.known?.has(childId)) continue; // not on the board any more: nothing is sent
@@ -162,25 +224,52 @@
             const data = JSON.stringify(Object.keys(extra).length ? { ...child, ...extra } : child), tag = `${HOME}:${localId}`, h = hash(data);
             if (sent[tag] === h) continue;
             if (data.length > 900000) { sync.error = `سجل ${child.name} كبير جداً للإرسال.`; continue; }
+            // The list was read when the app opened: a case deleted since then gets nothing.
+            if (!sync.user.isAnonymous) { const there = await store.getDoc(store.doc(db, 'children', childId)); if (!there.exists()) { sync.known.delete(childId); await closedHere(store, db); continue; } }
             await store.setDoc(store.doc(db, 'children', childId, 'records', `${HOME}_${sync.user.uid}`),
                 { app: HOME, device: sync.user.uid, label: s.label || '', role: sync.user.isAnonymous ? (sync.device?.role || 'parents') : 'therapist', updated: new Date().toISOString(), data });
             sent[tag] = h; write(SENT_KEY, sent);
         }
     }
-    async function run() {
-        if (!state() || sync.busy || !KEY) return;
+    let running = null, failed = 0, next = 0;
+    /** Connects when needed and sends what is new. run(true): the database is asked again about the children and the access. */
+    function run(force = false) {
+        if (!state() || !KEY) return Promise.resolve();
+        if (running) return force === true ? running.then(() => run(true)) : running;
+        return running = once(force === true).finally(() => { running = null; });
+    }
+    async function once(force) {
         sync.busy = true; sync.error = '';
-        try { await fetchChildren(); await send(); sync.last = new Date(); }
+        try { await fetchChildren(force); const raw = content(); await send(); sync.last = new Date(); since = raw === content() ? 0 : Date.now(); used = Date.now(); failed = 0; next = 0; }
         catch (error) {
             const code = String(error?.code || '');
             if (code.includes('permission') && sync.user && !sync.user.isAnonymous) { await signOutOwner(); sync.error = 'هذا الحساب ليس حساب العيادة. سجّل الدخول بحساب العيادة.'; sync.busy = false; paint(); return; }
-            // A parents' device the database refuses: the access was switched off, or the link was replaced.
-            if (sync.user?.isAnonymous && (code.includes('permission') || code === 'not-joined')) root.SpeechEntry?.denied?.();
+            // A parents' device the database refuses: the access was switched off, or the link was replaced, or the case was closed.
+            // A specialist may have lost one child only: the list is read again first.
+            if (isPro() && code.includes('permission') && !force && follow.stop) { sync.busy = false; return once(true); }
+            if (sync.user?.isAnonymous) unfollow(); // the next try starts from the beginning
+            await refused(error);
             sync.error = code === 'not-joined' || code === 'signed-out' ? 'هذا الجهاز غير متصل بالعيادة. سجّل الدخول بحساب العيادة.'
                 : code.includes('permission') ? 'لا يُسمح لهذا الجهاز بهذه البيانات.'
                 : !navigator.onLine || code.includes('unavailable') ? 'لا يوجد اتصال بالإنترنت؛ سيُرسل التقدم لاحقاً.' : 'تعذّرت المزامنة الآن؛ سيُعاد المحاولة.';
+            next = Date.now() + [1, 2, 5, 10][Math.min(failed++, 3)] * MINUTE;
         }
         sync.busy = false; paint();
+    }
+    // ---- When to send: looks only at this device's own storage, so it costs the database nothing ----
+    let raw = null, notes = '', since = 0, changed = 0, used = Date.now();
+    const content = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+    const said = () => JSON.stringify(read('speech-home-note-v1', {})[HOME] || ''); // the messages sent home from this app
+    function beat() {
+        if (!state() || !KEY) return;
+        try { const local = localChildren(); for (const localId of Object.keys(link())) { const child = local.find(entry => entry.id === localId); if (child) markSessions(`${HOME}:${localId}`, child); } } catch {}
+        const now = Date.now(), text = content(), note = said(), told = note !== notes; notes = note;
+        if (raw !== null && text !== raw) { since ||= now; changed = now; } raw = text;
+        if (document.visibilityState !== 'visible' || now < next) return;
+        const active = now - lastInput < 10 * MINUTE;
+        if (told || !sync.last || since && (now - changed >= MINUTE || now - since >= 5 * MINUTE)) run();
+        else if (active && lastInput > used && now - used >= 5 * MINUTE) run(); // only the minutes of use changed
+        else if (active && sync.user?.isAnonymous && now - follow.checked > 10 * MINUTE) run(true); // a link replaced by a new one
     }
 
     // ---- Joining with a code from the reports page ----
@@ -209,7 +298,7 @@
         }
         write(STATE_KEY, { mode: 'owner' }); return true;
     }
-    async function signOutOwner() { try { const { auth, a } = await load(); await auth.signOut(a); } catch {} localStorage.removeItem(STATE_KEY); sync.children = []; }
+    async function signOutOwner() { try { const { auth, a } = await load(); await auth.signOut(a); } catch {} localStorage.removeItem(STATE_KEY); sync.children = []; unfollow(); follow.checked = 0; }
     // A device already signed in with the clinic account (on the reports page or in another app) connects by itself.
     async function detect() {
         if (state() || !navigator.onLine || !KEY) return;
@@ -219,7 +308,7 @@
             if (a.currentUser && !a.currentUser.isAnonymous) { write(STATE_KEY, { mode: 'owner' }); await run(); }
         } catch {}
     }
-    function disconnect() { localStorage.removeItem(STATE_KEY); sync.children = []; paint(); }
+    function disconnect() { localStorage.removeItem(STATE_KEY); sync.children = []; unfollow(); follow.checked = 0; paint(); }
     // Parents sign in with the key inside their private link (assets/speech-entry.js): the id of a ticket only the
     // therapist can make. A key that is wrong, replaced, ended or switched off is refused by the database.
     async function joinChild(key) {
@@ -294,7 +383,8 @@
         // 2026-11-30: with the therapist switch open, every clinic child for this app shows here by itself. A device
         // not signed in yet gets one row to sign in with the clinic account; after that the list fills itself.
         if (!state() && therapistOpen() && read('speech-entry-v1', null)?.mode !== 'parent') { signInRow(host); return; }
-        if (state() && therapistOpen() && Date.now() - (sync.tried || 0) > 20000) { sync.tried = Date.now(); setTimeout(run, 0); }
+        // Opening the window asks for children added since the app opened: once a minute at most, and only when it is on the screen.
+        if (state() && therapistOpen() && host.getClientRects().length && Date.now() - lastInput < 15000 && Date.now() - Math.max(sync.tried || 0, follow.checked) > MINUTE) { sync.tried = Date.now(); setTimeout(() => run(true), 0); }
         const list = state() ? waiting() : []; if (!list.length) return;
         style();
         const grid = host.querySelector('.suite-account-grid'); if (!grid) return;
@@ -344,9 +434,9 @@
         if (s) {
             const where = s.mode === 'owner' ? 'جهاز المعالج (حساب العيادة)' : escape(s.label || 'جهاز مرتبط');
             dialog.innerHTML = head + `<div class="speech-sync-body"><p class="speech-sync-state" ${sync.error ? 'data-error' : 'data-on'}>${sync.error ? escape(sync.error) : `متصل · ${where}`}</p>
-                <p>${sync.children.length} طفل من العيادة لهذا التطبيق.${sync.last ? ` آخر مزامنة ${sync.last.toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}.` : ''} يُرسل التقدم وحده عند كل تغيير.</p>
+                <p>${sync.children.length} طفل من العيادة لهذا التطبيق.${sync.last ? ` آخر مزامنة ${sync.last.toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}.` : ''} يُرسل التقدم وحده بعد كل تدريب.</p>
                 <div class="speech-sync-actions"><button type="button" class="primary" data-now>${ICONS.refresh}مزامنة الآن</button><button type="button" data-off>فصل هذا الجهاز</button></div>${relockButton()}</div>`;
-            dialog.querySelector('[data-now]').onclick = () => run();
+            dialog.querySelector('[data-now]').onclick = () => run(true);
             const off = dialog.querySelector('[data-off]');
             off.onclick = () => { if (!off.dataset.armed) { off.dataset.armed = '1'; off.textContent = 'اضغط مرة أخرى للفصل'; setTimeout(() => { if (off.isConnected) { delete off.dataset.armed; off.textContent = 'فصل هذا الجهاز'; } }, 3000); return; } disconnect(); };
         } else {
@@ -387,10 +477,12 @@
     function init() {
         if (root.SuiteAccounts) root.SuiteAccounts.extend = extend;
         attach(); new MutationObserver(attach).observe(document.body, { childList: true, subtree: true });
-        detect(); run(); setInterval(run, 60000);
+        raw = content(); notes = said(); detect(); run(); setInterval(beat, 20000);
         for (const type of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(type, () => { lastInput = Date.now(); }, { passive: true, capture: true });
         setInterval(tick, 15000);
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') run(); });
+        // Hidden: what was just practised goes now. Back after a while, or the internet is back: ask again.
+        let left = 0; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { left = Date.now(); run(); } else if (sync.user && Date.now() - left > (sync.user.isAnonymous ? 5 : 30) * MINUTE) run(true); });
+        addEventListener('online', () => { next = 0; failed = 0; run(); });
     }
     root.SpeechSync = { run, join, joinChild, signInOwner, signOutOwner, detect, expect, disconnect, state, link, waiting, sync, load };
     if (typeof document === 'undefined') return;

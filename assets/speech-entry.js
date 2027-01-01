@@ -7,7 +7,7 @@
  *   to open the link, with a box to paste it.
  * - Locked for now: when the therapist switches the access off, or turns this app off for the child, the app shows
  *   «مقفل الآن» with a WhatsApp button. It opens again by itself once the therapist switches it on. The lock itself is
- *   in the database rules (assets/speech-sync.js asks at the start and every minute); this file only shows it.
+ *   in the database rules (assets/speech-sync.js asks at the start and follows the child's page); this file only shows it.
  * - The therapist: 013, as before (opens every account; remembered on this device for every app on the site).
  * - Each child's account is valid until a date the therapist chooses (3, 6, 9 or 12 months).
  * - «عيادتي» (the therapist's clinic app, 2026-12-21): the therapist picks a child there once; in therapist mode every
@@ -116,8 +116,11 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
         if (!shutReason(read().child)) try { sessionStorage.setItem(WELCOME_KEY, '1'); } catch {}
         open(true);
     }
-    // «مقفل الآن»: nothing to type. It looks again by itself every 20 seconds, and when the app comes back to the screen.
+    // «مقفل الآن»: nothing to type. It looks again by itself, and when the app comes back to the screen.
+    // «أُغلق هذا الحساب»: deleted on the clinic board; nothing is asked again and nothing of the child is left here.
     const SHUT = {
+        closed: ['أُغلق هذا الحساب', 'أغلق اختصاصي الكلام واللغة أحمد غانم هذا الحساب، وأُزيلت بياناته من هذا الجهاز. إن كان عندكم سؤال فراسلوه.'],
+        proClosed: ['أُغلقت هذه البوابة', 'أغلق اختصاصي الكلام واللغة أحمد غانم هذه البوابة، وأُزيلت بياناتها من هذا الجهاز. إن كان عندكم سؤال فراسلوه.'],
         paused: ['مقفل الآن', 'أقفل اختصاصي الكلام واللغة أحمد غانم التطبيقات مؤقتاً. كل ما تدرّبتم عليه محفوظ، وستُفتح وحدها حين يعيد فتحها.'],
         app: ['هذا التطبيق مقفل الآن', 'سيفتحه اختصاصي الكلام واللغة أحمد غانم حين يحين وقته في خطة طفلكم. باقي تطبيقاتكم تعمل.'],
         ended: ['انتهت مدة الحساب', 'راسلوا اختصاصي الكلام واللغة أحمد غانم لتجديدها. كل ما تدرّبتم عليه محفوظ.'],
@@ -131,18 +134,20 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
     };
     // The articulation tests are assessments: they open by the owner's list of assessments, not by the list of apps.
     const TEST = /\/test\//.test(root.location?.pathname || '') ? { articulation: 'articulation-test', 'english-artic': 'english-articulation-test' }[HOME] || '' : '';
-    const proReason = who => who.refused ? 'proGone' : who.paused ? 'proPaused' : expired(who) ? 'proEnded' : !who.agreed ? 'proAsk' : TEST ? (who.assess && (who.forms || []).includes(TEST) ? '' : 'proTest') : !(who.apps || []).includes(HOME) ? 'proApp' : '';
-    const shutReason = child => child.paused || child.refused ? 'paused' : expired(child) ? 'ended' : !(child.apps || []).includes(HOME) ? 'app' : '';
+    const proReason = who => who.closed ? 'proClosed' : who.refused ? 'proGone' : who.paused ? 'proPaused' : expired(who) ? 'proEnded' : !who.agreed ? 'proAsk' : TEST ? (who.assess && (who.forms || []).includes(TEST) ? '' : 'proTest') : !(who.apps || []).includes(HOME) ? 'proApp' : '';
+    const shutReason = child => child.closed ? 'closed' : child.paused || child.refused ? 'paused' : expired(child) ? 'ended' : !(child.apps || []).includes(HOME) ? 'app' : '';
     let looking = 0;
     function shut(reason) {
-        if (screen?.dataset.shut === reason) return;
+        if (screen?.dataset.shut === reason) return; const over = /closed$/i.test(reason);
         const [head, text] = SHUT[reason];
         frame(`<span class="speech-entry-shut" aria-hidden="true">${LOCK}</span><p class="speech-entry-hello">${text}</p>
-            ${reason.startsWith('pro') ? `<a data-write href="${PORTAL}">البوابة</a>` : `<a data-write href="${WHATSAPP}" target="_blank" rel="noopener">واتساب</a>`}<button type="button" data-again ${reason === 'proPick' ? 'hidden' : ''}>إعادة المحاولة</button><p role="status"></p>`, head);
+            ${reason.startsWith('pro') && !over ? `<a data-write href="${PORTAL}">البوابة</a>` : `<a data-write href="${WHATSAPP}" target="_blank" rel="noopener">واتساب</a>`}<button type="button" data-again ${reason === 'proPick' || over ? 'hidden' : ''}>إعادة المحاولة</button><p role="status"></p>`, head);
         screen.dataset.shut = reason; document.querySelectorAll('audio,video').forEach(media => media.pause());
         const again = screen.querySelector('[data-again]'), say = screen.querySelector('[role=status]');
-        again.onclick = async () => { again.disabled = true; say.textContent = ''; await root.SpeechSync?.run?.(); if (again.isConnected) { again.disabled = false; say.textContent = navigator.onLine ? 'ما زال مقفلاً.' : 'لا يوجد اتصال بالإنترنت.'; } };
-        clearInterval(looking); looking = setInterval(() => { if (!screen?.dataset.shut) { clearInterval(looking); return; } if (document.visibilityState === 'visible' && navigator.onLine) root.SpeechSync?.run?.(); }, 20000);
+        again.onclick = async () => { again.disabled = true; say.textContent = ''; await root.SpeechSync?.run?.(true); if (again.isConnected) { again.disabled = false; say.textContent = navigator.onLine ? 'ما زال مقفلاً.' : 'لا يوجد اتصال بالإنترنت.'; } };
+        clearInterval(looking); if (over || reason === 'proPick') return;
+        // Every 20 seconds for two minutes, then every three minutes: a phone left on this screen costs the database almost nothing.
+        let tries = 0, last = Date.now(); looking = setInterval(() => { if (!screen?.dataset.shut) { clearInterval(looking); return; } if (document.visibilityState !== 'visible') { tries = 0; last = 0; return; } if (navigator.onLine && Date.now() - last >= (tries < 6 ? 20000 : 180000) - 500) { tries++; last = Date.now(); root.SpeechSync?.run?.(true); } }, 20000);
     }
     // While locked, any other window the app opens (e.g. «حسابات الأطفال» on first start) is closed again.
     function closeOthers() { document.querySelectorAll('dialog[open]').forEach(other => { if (other !== screen) other.close(); }); }
@@ -177,7 +182,7 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
     const expired = child => !!child?.until && Date.parse(child.until) < Date.now();
     // The clinic's latest details for the parents' child (apps, locks, valid-until date), sent by assets/speech-sync.js.
     function refresh(children) {
-        const entry = read(); if (entry?.mode !== 'parent') return;
+        const entry = read(); if (entry?.mode !== 'parent' || entry.child.closed) return;
         const latest = children.find(child => child.id === entry.child.id); if (!latest) return;
         const before = shutReason(entry.child), next = entryOf(latest), now = shutReason(next.child); write(next);
         if (before && !now) location.reload(); else if (now && now !== screen?.dataset.shut) shut(now);
@@ -199,9 +204,9 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
         // Children are added in the portal only, so an app never opens on anybody else's account.
         const P = progress(); if (P?.active && !isProKid(P.active())) shut('proPick');
     }
-    /** The specialist's own document, sent by assets/speech-sync.js at the start and every minute. */
+    /** The specialist's own document, sent by assets/speech-sync.js at the start and whenever the owner changes it. */
     function refreshPro(who) {
-        const entry = read(); if (entry?.mode !== 'specialist') return;
+        const entry = read(); if (entry?.mode !== 'specialist' || entry.specialist.closed) return;
         const before = proReason(entry.specialist), next = { ...entry.specialist, refused: false, name: who.name, apps: who.apps || [], assess: !!who.assess, forms: who.forms || [], agreed: !!who.agreed, paused: !!who.paused, until: who.until || null }, now = proReason(next);
         write({ mode: 'specialist', specialist: next });
         if (before && !now) location.reload(); else if (now && now !== screen?.dataset.shut) shut(now);
