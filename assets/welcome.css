@@ -6,7 +6,7 @@ dialog#suite-welcome[open]{display:grid;place-items:center}
 dialog#suite-welcome::backdrop{background:#f8fafc}
 .suite-welcome-panel{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;width:min(100%,360px);margin:auto;text-align:center}
 .suite-welcome-art{position:relative;display:grid;place-items:center;isolation:isolate;width:200px;height:200px;flex:none;margin:0 auto 18px}
-.suite-welcome-art img{position:relative;z-index:1;display:block;width:176px;height:176px;padding:0;object-fit:contain;filter:drop-shadow(0 12px 18px #22445a12)}
+.suite-welcome-art img{position:relative;z-index:1;display:block;width:176px;height:176px;padding:0;object-fit:contain}
 .suite-welcome-orbit{position:absolute;inset:0;border:1px solid #d4e9e0;border-radius:42% 58% 56% 44%/54% 40% 60% 46%;transform:rotate(-14deg);background:#ffffff68}
 .suite-welcome-orbit::after{content:'';position:absolute;inset:-11px;border:1px dashed #b9d8e677;border-radius:50%}
 .suite-welcome-spark{position:absolute;width:12px;height:12px;inset:15px 12px auto auto;background:#8dc4ab;border-radius:50%;box-shadow:-180px 120px 0 -2px #9ccce3,5px 148px 0 -3px #d9ba78}

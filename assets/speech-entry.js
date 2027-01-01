@@ -37,10 +37,10 @@
     const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
     const LOCK = svg('<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>');
     const CSS = `
-.speech-entry{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;display:grid;place-items:center;padding:20px;overflow:auto;background:radial-gradient(ellipse at top right,#e0f2fe,transparent 55%),radial-gradient(ellipse at bottom left,#dcfce7,transparent 50%),#f8fafc;color:#18394b;font-family:inherit}
+.speech-entry{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;transform:none;display:grid;place-items:center;padding:20px;overflow:auto;background:radial-gradient(ellipse at top right,#e0f2fe,transparent 55%),radial-gradient(ellipse at bottom left,#dcfce7,transparent 50%),#f8fafc;color:#18394b;font-family:inherit}
 .speech-entry::backdrop{background:#f8fafc}
 .speech-entry form{width:min(380px,100%);display:grid;gap:14px;text-align:center}
-.speech-entry-logo{width:96px;height:96px;margin:0 auto;border-radius:28px;object-fit:cover;box-shadow:0 10px 30px #0f2a3a26;background:#fff}
+.speech-entry-logo{width:min(150px,22dvh);height:min(150px,22dvh);margin:0 auto;object-fit:contain}
 .speech-entry h1{margin:4px 0 8px;font-size:26px;font-weight:800;line-height:1.4}
 .speech-entry input{width:100%;box-sizing:border-box;min-height:56px;padding:10px 16px;border:2px solid #dbe7ee;border-radius:18px;background:#fff;color:inherit;font:inherit;font-size:19px;text-align:center}
 .speech-entry input[data-link]{direction:ltr}.speech-entry input[data-link]:placeholder-shown{direction:rtl}
@@ -229,7 +229,7 @@ body.speech-parent dialog form:has(input[placeholder="اسم الطفل"]),body.
     const WELCOME_CSS = `
 .speech-welcome{width:min(400px,calc(100vw - 32px));padding:28px 24px 22px;border:0;border-radius:30px;background:#fff;color:#18394b;text-align:center;box-shadow:0 30px 80px #0f2a3a40;font:inherit;overflow:visible}
 .speech-welcome::backdrop{background:#0f2a3a66}
-.speech-welcome img{display:block;margin:0 auto;width:104px;height:104px;border-radius:30px;object-fit:cover;box-shadow:0 10px 30px #0f2a3a26;background:#fff}
+.speech-welcome img{display:block;margin:0 auto;width:104px;height:104px;object-fit:contain}
 .speech-welcome h2{margin:14px 0 6px;font-size:28px}.speech-welcome p{margin:4px 0;font-size:18px;line-height:1.7}
 .speech-welcome .speech-welcome-who{font-weight:800;color:#0b6f80}
 .speech-welcome .speech-welcome-until{margin-top:14px;font-size:15px;color:#587082}
