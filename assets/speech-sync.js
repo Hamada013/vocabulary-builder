@@ -142,13 +142,14 @@
         const code = String(error?.code || ''); if (!sync.user?.isAnonymous || !(code.includes('permission') || code === 'not-joined')) return;
         if (!await closedDevice().catch(() => false)) root.SpeechEntry?.denied?.();
     }
-    // The child's newest saved progress from the specialist's other device, when this device has no account for the child yet.
+    // The child's newest saved progress from the therapist's other device, when this device has no account for the child yet. Two
+    // devices of one Google account share one record (2027-01-02): an empty new account would be written over it.
     async function restore(child) {
         if (localChildren().some(entry => normalizeName(entry.name) === normalizeName(child.name))) return false;
-        const { store, db } = await load(), saved = (await store.getDocs(store.collection(db, 'children', child.id, 'records'))).docs.map(entry => entry.data()).filter(entry => entry.app === HOME).sort((a, b) => String(b.updated).localeCompare(String(a.updated)))[0];
+        const { store, db } = await load(), saved = (await store.getDocs(store.collection(db, 'children', child.id, 'records'))).docs.map(entry => entry.data()).filter(entry => entry.app === HOME && entry.role !== 'parents').sort((a, b) => String(b.updated).localeCompare(String(a.updated)))[0];
         if (!saved) return false;
         const { _usage, _by, homeNote: note, ...kid } = JSON.parse(saved.data), data = read(KEY, null) || { schema: 1, revision: 0, active: null, children: [], deletedChildren: {} };
-        data.children = [...(data.children || []), kid]; data.active = kid.id; write(KEY, data); return true;
+        data.children = [...(data.children || []).filter(entry => entry.id !== kid.id), kid]; if (data.deletedChildren) delete data.deletedChildren[kid.id]; data.active = kid.id; write(KEY, data); return true;
     }
     const localChildren = () => { const data = read(KEY, null); return (data?.children || []).filter(child => child?.id && child.role !== 'admin' && !data.deletedChildren?.[child.id]); };
     // Links local accounts to clinic children: added from «أطفال من العيادة», or the only one with the same name.
@@ -367,8 +368,11 @@
     function openClinic(child, host) {
         const P = root.InterventionGoals?.APP?.progress?.();
         expect(child);
-        if (isPro()) { restore(child).catch(() => false).then(done => { if (!done) P?.signIn?.(child.name); link(); setTimeout(() => location.reload(), 50); }); return; }
-        if (P?.signIn) { P.signIn(child.name); link(); setTimeout(() => location.reload(), 50); return; }
+        if (P?.signIn) {
+            restore(child).then(done => { if (!done) P.signIn(child.name); link(); setTimeout(() => location.reload(), 50); })
+                .catch(() => { const meta = host.querySelector(`[data-clinic-child="${child.id}"] .suite-account-meta`); if (meta) meta.textContent = 'تحقق من الإنترنت وأعد المحاولة'; }); // not opened empty: the saved work must come first
+            return;
+        }
         add(child, host);
     }
     // Fallback for an app without signIn: its own add row.
